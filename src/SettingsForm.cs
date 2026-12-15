@@ -10,6 +10,11 @@ namespace ZentraManager
     public sealed class SettingsForm : Form
     {
         private readonly ConfigStore cfg;
+        private readonly Action connectAction;
+        private readonly Action openDataFolderAction;
+        private readonly Action refreshAction;
+        private readonly Action clearCooldownsAction;
+        private readonly Action stopRouterAction;
         private readonly ComboBox cboLanguage = new ComboBox();
         private readonly TextBox txtData = Ui.TextBox(false);
         private readonly CheckBox chkDesktop = new CheckBox();
@@ -27,9 +32,11 @@ namespace ZentraManager
         private string apiToken = "";
         private bool checking;
 
-        public SettingsForm(ConfigStore config)
+        public SettingsForm(ConfigStore config, Action connect = null, Action openDataFolder = null, Action refresh = null, Action clearCooldowns = null, Action stopRouter = null)
         {
             cfg = config;
+            connectAction = connect; openDataFolderAction = openDataFolder; refreshAction = refresh;
+            clearCooldownsAction = clearCooldowns; stopRouterAction = stopRouter;
             Text = I18n.T("settings"); Ui.SetIcon(this);
             StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(720, 520); MinimumSize = new Size(620, 460);
             Font = new Font("Segoe UI", 9F); BackColor = Color.White; Padding = new Padding(12);
@@ -59,10 +66,18 @@ namespace ZentraManager
             cboLanguage.SelectedIndex = (int)AppSettings.Current.Language; cboLanguage.Dock = DockStyle.Fill; table.Controls.Add(cboLanguage, 1, 0);
             AddWrapped(table, 1, I18n.T("more_languages"));
             AddLabel(table, 2, I18n.T("data_folder"));
-            Panel data = new Panel { Dock = DockStyle.Fill, Height = 30 };
+            Panel data = new Panel { Dock = DockStyle.Fill, Height = 33 };
             txtData.Name = "txtDataFolder"; txtData.Text = AppPaths.DataFolder; txtData.Dock = DockStyle.Fill; data.Controls.Add(txtData);
-            Button browse = Ui.Button(I18n.T("browse"), false, 105); browse.Name = "btnBrowseData"; browse.Dock = DockStyle.Right; browse.Margin = new Padding(0); data.Controls.Add(browse);
+            FlowLayoutPanel dataButtons = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+            Button browse = Ui.Button(I18n.T("browse"), false, 95); browse.Name = "btnBrowseData"; browse.Margin = new Padding(6, 2, 0, 0); dataButtons.Controls.Add(browse);
+            Button openFolder = Ui.Button(I18n.T("open_folder"), false, 150); openFolder.Name = "btnOpenDataFolderField"; openFolder.Margin = new Padding(6, 2, 0, 0); dataButtons.Controls.Add(openFolder);
+            data.Controls.Add(dataButtons);
             table.Controls.Add(data, 1, 2); AddWrapped(table, 3, I18n.T("data_folder_help"));
+            openFolder.Click += delegate
+            {
+                if (openDataFolderAction != null) openDataFolderAction();
+                else { try { AppPaths.EnsureDataFolders(); System.Diagnostics.Process.Start("explorer.exe", AppPaths.DataFolder); } catch { } }
+            };
             browse.Click += delegate
             {
                 using (FolderBrowserDialog dialog = new FolderBrowserDialog())
@@ -97,9 +112,15 @@ namespace ZentraManager
             Button open = Ui.Button(I18n.T("open_logs"), false, 170); open.Name = "btnOpenLogs"; buttons.Controls.Add(open);
             Button export = Ui.Button(I18n.T("export_report"), false, 160); export.Name = "btnExportReportSettings"; buttons.Controls.Add(export);
             Button clear = Ui.Button(I18n.T("clear_session"), false, 205); clear.Name = "btnClearSession"; buttons.Controls.Add(clear);
+            Button refresh = Ui.Button(I18n.T("refresh"), false, 150); refresh.Name = "btnRefreshStateSettings"; buttons.Controls.Add(refresh);
+            Button clearCooldowns = Ui.Button(I18n.T("clear_cooldowns"), false, 150); clearCooldowns.Name = "btnClearCooldownsSettings"; buttons.Controls.Add(clearCooldowns);
+            Button stop = Ui.Button(I18n.T("stop_router"), false, 140); stop.Name = "btnStopRouterSettings"; buttons.Controls.Add(stop);
             open.Click += delegate { AppPaths.EnsureDataFolders(); System.Diagnostics.Process.Start("explorer.exe", AppPaths.LogsFolder); };
             export.Click += delegate { ReportExporter.Export(this, cfg); };
             clear.Click += delegate { Diagnostics.ClearRecent(); Diagnostics.Record("diagnostics", "session_cleared", "memory only"); };
+            refresh.Click += delegate { if (refreshAction != null) refreshAction(); };
+            clearCooldowns.Click += delegate { if (clearCooldownsAction != null) clearCooldownsAction(); };
+            stop.Click += delegate { if (stopRouterAction != null) stopRouterAction(); };
             return page;
         }
 
@@ -123,7 +144,7 @@ namespace ZentraManager
         {
             TabPage page = new TabPage(I18n.T("settings_api"));
             page.Name = "tabSettingsApi"; page.BackColor = Color.White; page.Padding = new Padding(18);
-            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 8 };
+            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 10 };
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             page.Controls.Add(table);
 
@@ -163,8 +184,36 @@ namespace ZentraManager
             Label helpLegacy = new Label { Text = I18n.T("api_help_legacy"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6) };
             table.Controls.Add(helpLegacy, 0, 7);
 
+            FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 6, 0, 0) };
+            table.Controls.Add(actions, 0, 8);
+            Button sync = Ui.Button(I18n.T("api_sync_opencode"), false, 310); sync.Name = "btnSyncOpencode"; actions.Controls.Add(sync);
+            Button connect = Ui.Button(I18n.T("connect"), false, 248); connect.Name = "btnConnectChat"; actions.Controls.Add(connect);
+            sync.Click += delegate { SyncOpenCode(); };
+            connect.Click += delegate { if (connectAction != null) connectAction(); };
+
             RefreshToken();
             return page;
+        }
+
+        private void SyncOpenCode()
+        {
+            ConfigStore current;
+            try { current = ConfigStore.Carregar(AppPaths.ProvidersFile); }
+            catch (Exception ex)
+            {
+                Diagnostics.Record("settings", "opencode_sync_error", ex.GetType().Name + ": " + ex.Message);
+                MessageBox.Show(this, I18n.T("api_sync_failed", Diagnostics.Sanitize(ex.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            OpenCodeSyncResult r = OpenCodeSync.Sync(current, OpenCodeSync.DefaultConfigPath(), OpenCodeSync.DefaultBackupRoot());
+            if (!r.Ok)
+            {
+                Diagnostics.Record("settings", "opencode_sync_error", r.Message);
+                MessageBox.Show(this, I18n.T("api_sync_failed", Diagnostics.Sanitize(r.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            Diagnostics.Record("settings", "opencode_sync_ok", "models=" + r.Count + "; backup=" + (r.BackupPath.Length > 0 ? "created" : "none"));
+            MessageBox.Show(this, I18n.T("api_sync_ok", r.Count), I18n.T("settings_api"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void RefreshToken()

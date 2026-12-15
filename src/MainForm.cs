@@ -46,7 +46,7 @@ namespace ZentraManager
 
             TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 76)); root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 205)); Controls.Add(root);
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 150)); Controls.Add(root);
 
             Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 10, 16, 8) };
             root.Controls.Add(header, 0, 0);
@@ -66,7 +66,7 @@ namespace ZentraManager
             BuildGrid(body);
             BuildSideButtons(body);
 
-            Panel footer = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 0, 12, 10) }; root.Controls.Add(footer, 0, 2);
+            Panel footer = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 0, 12, 4) }; root.Controls.Add(footer, 0, 2);
             activity = new TextBox
             {
                 Name = "txtActivity", Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
@@ -75,17 +75,11 @@ namespace ZentraManager
             footer.Controls.Add(activity);
             FlowLayoutPanel actions = new FlowLayoutPanel
             {
-                Name = "panelActions", Dock = DockStyle.Bottom, Height = 78, FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = true, Padding = new Padding(0, 3, 0, 0)
+                Name = "panelActions", Dock = DockStyle.Bottom, Height = 36, FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = true, Padding = new Padding(0, 2, 0, 0)
             };
             footer.Controls.Add(actions);
-            AddFooterButton(actions, "connect", 248, delegate { using (ConnectionForm f = new ConnectionForm(cfg)) f.ShowDialog(this); UpdateConnectionStatus(); });
             AddFooterButton(actions, "settings", 132, delegate { OpenSettings(); });
-            AddFooterButton(actions, "export_report", 145, delegate { ReportExporter.Export(this, cfg); });
-            AddFooterButton(actions, "refresh", 145, delegate { CheckHealth(true); });
-            AddFooterButton(actions, "clear_cooldowns", 135, delegate { ClearCooldowns(); });
-            AddFooterButton(actions, "stop_router", 130, delegate { StopRouter(); });
-            AddFooterButton(actions, "open_folder", 160, delegate { OpenDataFolder(); });
 
             LoadGrid(); CheckHealth(false); UpdateConnectionStatus(); UpdateTitle();
             building = false;
@@ -405,7 +399,12 @@ namespace ZentraManager
         {
             if (dirty) { MessageBox.Show(this, I18n.T("save_before_settings"), I18n.T("settings"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             string oldData = AppPaths.DataFolder;
-            using (SettingsForm form = new SettingsForm(cfg))
+            using (SettingsForm form = new SettingsForm(cfg,
+                delegate { using (ConnectionForm f = new ConnectionForm(cfg)) f.ShowDialog(this); UpdateConnectionStatus(); },
+                delegate { OpenDataFolder(); },
+                delegate { CheckHealth(true); },
+                delegate { ClearCooldowns(); },
+                delegate { StopRouter(); }))
             {
                 if (form.ShowDialog(this) != DialogResult.OK) return;
             }

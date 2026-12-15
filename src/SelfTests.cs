@@ -1,8 +1,10 @@
 // Autoteste sem janela. Nao altera o providers.json real; usa arquivos temporarios.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using System.Web.Script.Serialization;
 
 namespace ZentraManager
 {
@@ -26,6 +28,7 @@ namespace ZentraManager
                 TestCredentialPreservation();
                 TestSanitizerAndLogging();
                 TestRouterToken();
+                TestOpenCodeSync();
                 TestUpdatePreservation();
                 TestBridge();
                 Check("version_comparison", UpdateManager.CompareVersions("1.0.0.2", "1.0.0.1") > 0, "four-part versions");
@@ -117,6 +120,48 @@ namespace ZentraManager
             File.WriteAllText(path, "  " + token + "\r\n", new UTF8Encoding(false));
             Check("router_token_read", AppPaths.ReadRouterToken() == token, "whitespace removed; valid token returned without logging");
             File.Delete(path);
+        }
+
+        private static void TestOpenCodeSync()
+        {
+            string root = Path.Combine(AppPaths.Root, "opencode-test");
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            Directory.CreateDirectory(root);
+            string config = Path.Combine(root, "opencode.json");
+            string backup = Path.Combine(root, "backups");
+            string original = "{\"$schema\":\"https://opencode.ai/config.json\",\"provider\":{\"zentra\":{\"npm\":\"@ai-sdk/openai-compatible\",\"name\":\"ZENTRA Manager\",\"options\":{\"baseURL\":\"http://127.0.0.1:8765/v1\",\"apiKey\":\"local\"},\"models\":{\"auto\":{\"name\":\"Auto (roteador ZENTRA)\"},\"groq\":{\"name\":\"Groq (via ZENTRA)\"},\"kilo\":{\"name\":\"Kilo (via ZENTRA)\"}},\"extra\":\"keep\"}},\"model\":\"zentra/auto\"}";
+            File.WriteAllText(config, original, new UTF8Encoding(false));
+            ConfigStore cfg = new ConfigStore();
+            cfg.Cadeia.Add(new Provider { Id = "groq", Model = "m", BaseUrl = "https://example.com", KeySource = "env:G" });
+            cfg.Cadeia.Add(new Provider { Id = "gemini", Model = "m", BaseUrl = "https://example.com", KeySource = "env:G" });
+            cfg.Cadeia.Add(new Provider { Id = "openrouter", Model = "m", BaseUrl = "https://example.com", KeySource = "env:G" });
+
+            OpenCodeSyncResult r = OpenCodeSync.Sync(cfg, config, backup);
+            string written = File.Exists(config) ? File.ReadAllText(config, Encoding.UTF8) : "";
+            Dictionary<string, object> parsed = new JavaScriptSerializer().DeserializeObject(written) as Dictionary<string, object>;
+            Dictionary<string, object> providerMap = parsed != null && parsed.ContainsKey("provider") ? parsed["provider"] as Dictionary<string, object> : null;
+            Dictionary<string, object> zentra = providerMap != null && providerMap.ContainsKey("zentra") ? providerMap["zentra"] as Dictionary<string, object> : null;
+            Dictionary<string, object> options = zentra != null && zentra.ContainsKey("options") ? zentra["options"] as Dictionary<string, object> : null;
+            Dictionary<string, object> models = zentra != null && zentra.ContainsKey("models") ? zentra["models"] as Dictionary<string, object> : null;
+            Check("opencode_sync_models", r.Ok && r.Count == 4 && models != null && models.Count == 4 && models.ContainsKey("auto") && models.ContainsKey("groq") && models.ContainsKey("gemini") && models.ContainsKey("openrouter") && !models.ContainsKey("kilo"), "auto plus one entry per provider; removed provider is dropped");
+            Check("opencode_sync_preserves_rest", parsed != null && Convert.ToString(parsed["model"]) == "zentra/auto" && Convert.ToString(parsed["$schema"]) == "https://opencode.ai/config.json" && options != null && Convert.ToString(options["apiKey"]) == "local" && Convert.ToString(options["baseURL"]) == "http://127.0.0.1:8765/v1" && Convert.ToString(zentra["extra"]) == "keep", "model, schema, options and extra fields untouched");
+            Check("opencode_sync_backup", r.BackupPath.Length > 0 && File.Exists(Path.Combine(r.BackupPath, "opencode.json")), "backup created before writing");
+
+            string broken = "{ not valid json";
+            File.WriteAllText(config, broken, new UTF8Encoding(false));
+            int before = Directory.GetDirectories(backup).Length;
+            OpenCodeSyncResult bad = OpenCodeSync.Sync(cfg, config, backup);
+            Check("opencode_sync_invalid_aborts", !bad.Ok && File.ReadAllText(config, Encoding.UTF8) == broken && Directory.GetDirectories(backup).Length == before, "invalid JSON is not overwritten");
+
+            string created = Path.Combine(root, "new", "opencode.json");
+            OpenCodeSyncResult fresh = OpenCodeSync.Sync(cfg, created, backup);
+            string freshText = File.Exists(created) ? File.ReadAllText(created, Encoding.UTF8) : "";
+            Dictionary<string, object> freshRoot = new JavaScriptSerializer().DeserializeObject(freshText) as Dictionary<string, object>;
+            Dictionary<string, object> freshProviders = freshRoot != null && freshRoot.ContainsKey("provider") ? freshRoot["provider"] as Dictionary<string, object> : null;
+            Dictionary<string, object> freshZentra = freshProviders != null && freshProviders.ContainsKey("zentra") ? freshProviders["zentra"] as Dictionary<string, object> : null;
+            Dictionary<string, object> freshOptions = freshZentra != null && freshZentra.ContainsKey("options") ? freshZentra["options"] as Dictionary<string, object> : null;
+            Check("opencode_sync_creates_missing", fresh.Ok && fresh.Count == 4 && freshZentra != null && freshOptions != null && Convert.ToString(freshOptions["baseURL"]) == "http://127.0.0.1:" + cfg.Porta + "/v1" && Convert.ToString(freshOptions["apiKey"]) == "local", "missing file is created with the template");
+            Directory.Delete(root, true);
         }
 
         private static void TestUpdatePreservation()
