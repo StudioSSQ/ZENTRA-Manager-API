@@ -43,6 +43,8 @@ Fora da pasta do programa, em `%LOCALAPPDATA%\ZENTRA Manager API`:
 
 A variável `ZENTRA_HOME` redireciona tudo para outra pasta — usada pelos testes e por quem quiser levar a configuração em pendrive.
 
+O `providers.json` não é versionado. O app cria a configuração em `%LOCALAPPDATA%\ZENTRA Manager API\data` na primeira execução. Para consultar o formato completo da cadeia (com `base_url` e `key_source`), use o template `runtime\router\providers.example.json`: ele contém apenas nomes de variáveis de ambiente (`env:GROQ_API_KEY`, `env:NVIDIA_API_KEY`, etc.) ou `kilo`, nunca chaves reais.
+
 ## Privacidade
 
 - Nenhuma telemetria, nenhum envio automático.

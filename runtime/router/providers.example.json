@@ -1,0 +1,27 @@
+{
+  "_comment": "Template de exemplo. Nao e o arquivo ativo: o app cria e le %LOCALAPPDATA%\\ZENTRA Manager API\\data\\providers.json. key_source guarda apenas nomes de variaveis de ambiente (env:...) ou 'kilo'; nunca coloque chaves reais neste arquivo.",
+  "port": 8765,
+  "chain": [
+    { "id": "groq", "base_url": "https://api.groq.com/openai/v1/chat/completions", "model": "openai/gpt-oss-120b", "key_source": "env:GROQ_API_KEY" },
+    { "id": "gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "model": "gemini-4-hydrogen", "key_source": "env:ZENTRA_GEMINI_KEY" },
+    { "id": "kilo", "base_url": "https://api.kilo.ai/api/openrouter/v1/chat/completions", "model": "nvidia/nemotron-3.5-lightning:free", "key_source": "kilo" },
+    { "id": "cloudflare", "base_url": "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions", "model": "@cf/zai-org/glm-4.7-flash", "key_source": "env:CLOUDFLARE_API_KEY" },
+    { "id": "nvidia", "base_url": "https://integrate.api.nvidia.com/v1/chat/completions", "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "key_source": "env:NVIDIA_API_KEY" },
+    { "id": "openrouter", "base_url": "https://openrouter.ai/api/v1/chat/completions", "model": "nvidia/nemotron-3.5-lightning:free", "key_source": "env:OPENROUTER_API_KEY" },
+    { "id": "fortytwo", "base_url": "https://api.fortytwo.network/v1/chat/completions", "model": "deepseek/deepseek-v4.1-flash-1017:free", "key_source": "env:FORTYTWO_API_KEY" }
+  ],
+  "disabled": [],
+  "allow_legacy_key": true,
+  "cooldown_seconds": {
+    "429": 300,
+    "401": 3600,
+    "402": 3600,
+    "403": 3600,
+    "400": 600,
+    "404": 600,
+    "5xx": 120,
+    "timeout": 120,
+    "network": 120
+  },
+  "request_timeout_seconds": 180
+}

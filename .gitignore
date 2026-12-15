@@ -13,6 +13,7 @@ state/
 02_Logs/
 providers.json
 providers.*.json
+!runtime/router/providers.example.json
 custom_router.json
 custom_providers/
 settings.json
