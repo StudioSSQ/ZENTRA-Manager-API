@@ -1,0 +1,82 @@
+name: 🐛 Relatar bug
+description: Reporte um bug ou comportamento inesperado do ZENTRA Manager
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por reportar. Preencha os campos abaixo para agilizar a análise.
+
+        **Não cole chave de API, token nem captura com credencial.** Logs do aplicativo já saem sem segredo e ficam desligados por padrão.
+
+        Falha de segurança não vai aqui: use a aba **Security** → *Report a vulnerability*.
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrição do problema
+      description: O que aconteceu, em uma ou duas frases?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Passos para reproduzir
+      placeholder: |
+        1. Abri o ZENTRA Manager
+        2. Cliquei em "Adicionar"
+        3. Escolhi o provedor "Gemini"
+        4. O aplicativo travou
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento esperado
+      description: O que deveria ter acontecido?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versão do ZENTRA Manager
+      description: Aparece na barra de título da janela.
+      placeholder: "1.0.0.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Sistema operacional
+      options:
+        - Windows 11
+        - Windows 10
+        - Outro (descreva nos detalhes)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Onde aconteceu
+      options:
+        - Interface do gerenciador
+        - Roteador local (porta 8765)
+        - Conexão com o aplicativo de conversa
+        - Instalação ou atualização
+        - Termos de uso ou idioma
+        - Não sei dizer
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs ou mensagens de erro
+      description: Só se você tiver ativado Configurações → Diagnóstico. Remova qualquer dado sensível antes de colar.
+      render: text
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Confirmação
+      options:
+        - label: Removi chaves de API, tokens e caminhos com meu nome de usuário deste relato.
+          required: true

@@ -1,0 +1,47 @@
+name: 💡 Sugerir melhoria
+description: Sugira uma funcionalidade ou melhoria para o ZENTRA Manager
+title: "[Melhoria]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de abrir, confira se já existe uma sugestão parecida nas issues abertas.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema isso resolve?
+      description: Descreva a necessidade ou a dificuldade que você encontrou.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solução proposta
+      description: Como você imagina que deveria funcionar?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+      description: Outras abordagens que você pensou, ou como resolve hoje sem essa melhoria.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - Interface do gerenciador
+        - Roteador local
+        - Provedores e cadeia de fallback
+        - Conexão com o aplicativo de conversa
+        - Instalação, atalhos e atualização
+        - Idiomas e tradução
+        - Documentação
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto adicional
+      description: Capturas, exemplos de outros programas, links. Não inclua dados pessoais.

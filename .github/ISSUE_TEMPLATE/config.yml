@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🔒 Falha de segurança
+    url: https://github.com/StudioSSQ/ZENTRA-Manager-API/security/advisories/new
+    about: Não abra issue pública para vulnerabilidade. Use o relato privado de segurança.
+  - name: 📖 Como usar e regras do projeto
+    url: https://github.com/StudioSSQ/ZENTRA-Manager-API/blob/main/README.md
+    about: Antes de perguntar, veja o README e a pasta docs.
