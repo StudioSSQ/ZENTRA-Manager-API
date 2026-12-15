@@ -23,6 +23,8 @@ param(
     [int]$Port = 0,
     [string]$ConfigPath = '',
     [string]$DataDir = '',
+    # Endereco de escuta. So loopback: o roteador nunca deve ficar visivel na rede.
+    [string]$Bind = '127.0.0.1',
     [switch]$EnableLogging,
     [int]$MaxWorkers = 6,
     # PID do dono (o Goose). Quando ele morrer, o roteador encerra sozinho.
@@ -47,6 +49,18 @@ if (-not $Port) {
 }
 $script:RouterLoggingEnabled = [bool]$EnableLogging
 
+# Endereco de escuta: aceita somente loopback literal. Qualquer outra coisa
+# (0.0.0.0, +, *, nome de maquina) abriria o roteador para a rede local.
+if ($Bind -notin @('127.0.0.1', '::1', 'localhost')) {
+    Write-Host "ERRO: bind '$Bind' nao permitido; use 127.0.0.1"
+    exit 1
+}
+if ($Bind -ne '127.0.0.1') { $Bind = '127.0.0.1' }
+
+$script:RouterTokenSecret = Get-RouterToken $DataDir
+$allowLegacyKey = $true
+if ($null -ne $cfg.allow_legacy_key) { $allowLegacyKey = [bool]$cfg.allow_legacy_key }
+
 $stateDir = Join-Path $DataDir 'state'
 $logDir = Join-Path $DataDir 'logs'
 New-Item -ItemType Directory -Force $stateDir | Out-Null
@@ -62,12 +76,17 @@ $workerScript = [System.IO.File]::ReadAllText($workerPath, (New-Object System.Te
 [System.Net.ServicePointManager]::DefaultConnectionLimit = 24
 
 $listener = New-Object System.Net.HttpListener
-$listener.Prefixes.Add("http://127.0.0.1:$Port/")
+$listener.Prefixes.Add("http://${Bind}:$Port/")
 try {
     $listener.Start()
 } catch {
-    Write-RouterLog $logPath "ERRO ao abrir a porta $Port : $($_.Exception.Message)"
+    Write-RouterLog $logPath "ERRO ao abrir $Bind`:$Port : $($_.Exception.Message)"
     Write-Host "ERRO: porta $Port indisponivel (ja existe um roteador rodando?)"
+    exit 1
+}
+if ($listener.Prefixes.Count -ne 1 -or $listener.Prefixes[0] -ne "http://${Bind}:$Port/") {
+    Write-Host "ERRO: prefixo de escuta inesperado"
+    try { $listener.Stop() } catch { }
     exit 1
 }
 
