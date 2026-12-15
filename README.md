@@ -45,6 +45,15 @@ A variável `ZENTRA_HOME` redireciona tudo para outra pasta — usada pelos test
 
 O `providers.json` não é versionado. O app cria a configuração em `%LOCALAPPDATA%\ZENTRA Manager API\data` na primeira execução. Para consultar o formato completo da cadeia (com `base_url` e `key_source`), use o template `runtime\router\providers.example.json`: ele contém apenas nomes de variáveis de ambiente (`env:GROQ_API_KEY`, `env:NVIDIA_API_KEY`, etc.) ou `kilo`, nunca chaves reais.
 
+## Como conectar o OpenCode (ou outro cliente OpenAI-compatible)
+
+1. Abra o ZENTRA Manager API → Configurações → aba **API / Integração**.
+2. Copie a URL base (`http://127.0.0.1:8765/v1`) e a chave de API.
+3. No OpenCode, escolha o provider **ZENTRA Manager** e cole a chave no campo indicado.
+4. (Opcional) Se `allow_legacy_key` estiver ativo no `providers.json`, a chave `local` também funciona.
+
+O token fica em `%LOCALAPPDATA%\ZENTRA Manager API\data\state\router-token.txt`. O app agora exibe e copia esse token na aba **API / Integração**; não é preciso abrir terminal nem editar arquivos.
+
 ## Privacidade
 
 - Nenhuma telemetria, nenhum envio automático.

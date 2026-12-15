@@ -18,6 +18,13 @@ namespace ZentraManager
         private readonly CheckBox chkUpdates = new CheckBox();
         private readonly Label lblUpdate = new Label();
         private readonly Button btnCheck = Ui.Button(I18n.T("check_now"), false, 150);
+        private readonly TextBox txtApiUrl = Ui.TextBox(false);
+        private readonly TextBox txtApiToken = Ui.TextBox(false);
+        private readonly CheckBox chkShowToken = new CheckBox();
+        private readonly Button btnCopyUrl = Ui.Button(I18n.T("api_copy_url"), false, 130);
+        private readonly Button btnCopyToken = Ui.Button(I18n.T("api_copy_key"), false, 130);
+        private readonly Label lblTokenStatus = new Label();
+        private string apiToken = "";
         private bool checking;
 
         public SettingsForm(ConfigStore config)
@@ -31,6 +38,8 @@ namespace ZentraManager
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48)); Controls.Add(root);
             TabControl tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(15, 5), ItemSize = new Size(120, 30), SizeMode = TabSizeMode.Fixed, Name = "tabsSettings" }; root.Controls.Add(tabs, 0, 0);
             tabs.TabPages.Add(GeneralTab()); tabs.TabPages.Add(DiagnosticsTab()); tabs.TabPages.Add(UpdatesTab());
+            TabPage apiPage = ApiTab(); tabs.TabPages.Add(apiPage);
+            tabs.SelectedIndexChanged += delegate { if (ReferenceEquals(tabs.SelectedTab, apiPage)) RefreshToken(); };
 
             FlowLayoutPanel buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
             root.Controls.Add(buttons, 0, 1);
@@ -108,6 +117,91 @@ namespace ZentraManager
             table.Controls.Add(lblUpdate, 0, 3); table.SetColumnSpan(lblUpdate, 2);
             btnCheck.Click += delegate { CheckUpdate(); };
             return page;
+        }
+
+        private TabPage ApiTab()
+        {
+            TabPage page = new TabPage(I18n.T("settings_api"));
+            page.Name = "tabSettingsApi"; page.BackColor = Color.White; page.Padding = new Padding(18);
+            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 8 };
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            page.Controls.Add(table);
+
+            string baseUrl = "http://127.0.0.1:" + cfg.Porta + "/v1";
+
+            Label lblUrl = new Label { Text = I18n.T("api_endpoint_label"), AutoSize = true, Margin = new Padding(0, 0, 0, 4) };
+            table.Controls.Add(lblUrl, 0, 0);
+            Panel urlPanel = new Panel { Dock = DockStyle.Fill, Height = 31, Margin = new Padding(0, 0, 0, 14) };
+            txtApiUrl.Name = "txtApiEndpoint"; txtApiUrl.ReadOnly = true; txtApiUrl.Text = baseUrl; txtApiUrl.Dock = DockStyle.Fill;
+            btnCopyUrl.Name = "btnCopyApiUrl"; btnCopyUrl.Dock = DockStyle.Right; btnCopyUrl.Margin = new Padding(0);
+            btnCopyUrl.Click += delegate { CopyText(baseUrl); };
+            urlPanel.Controls.Add(txtApiUrl);
+            urlPanel.Controls.Add(btnCopyUrl);
+            table.Controls.Add(urlPanel, 0, 1);
+
+            Label lblToken = new Label { Text = I18n.T("api_key_label"), AutoSize = true, Margin = new Padding(0, 0, 0, 4) };
+            table.Controls.Add(lblToken, 0, 2);
+            Panel tokenPanel = new Panel { Dock = DockStyle.Fill, Height = 31, Margin = new Padding(0, 0, 0, 8) };
+            txtApiToken.Name = "txtApiToken"; txtApiToken.ReadOnly = true; txtApiToken.Dock = DockStyle.Fill;
+            txtApiToken.PasswordChar = '•';
+            btnCopyToken.Name = "btnCopyApiToken"; btnCopyToken.Dock = DockStyle.Right; btnCopyToken.Margin = new Padding(0);
+            btnCopyToken.Click += delegate { if (apiToken.Length > 0) CopyText(apiToken); };
+            tokenPanel.Controls.Add(txtApiToken);
+            tokenPanel.Controls.Add(btnCopyToken);
+            table.Controls.Add(tokenPanel, 0, 3);
+
+            chkShowToken.Name = "chkShowApiToken"; chkShowToken.Text = I18n.T("api_show_key"); chkShowToken.AutoSize = true; chkShowToken.Margin = new Padding(0, 0, 0, 8);
+            chkShowToken.CheckedChanged += delegate { ApplyTokenMask(); };
+            table.Controls.Add(chkShowToken, 0, 4);
+
+            lblTokenStatus.Name = "lblApiTokenStatus"; lblTokenStatus.AutoSize = true; lblTokenStatus.MaximumSize = new Size(600, 0);
+            lblTokenStatus.ForeColor = Ui.Muted; lblTokenStatus.Margin = new Padding(0, 0, 0, 14);
+            table.Controls.Add(lblTokenStatus, 0, 5);
+
+            Label helpOpenCode = new Label { Text = I18n.T("api_help_opencode"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6) };
+            table.Controls.Add(helpOpenCode, 0, 6);
+            Label helpLegacy = new Label { Text = I18n.T("api_help_legacy"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6) };
+            table.Controls.Add(helpLegacy, 0, 7);
+
+            RefreshToken();
+            return page;
+        }
+
+        private void RefreshToken()
+        {
+            apiToken = AppPaths.ReadRouterToken();
+            if (apiToken.Length == 0)
+            {
+                txtApiToken.PasswordChar = '\0';
+                txtApiToken.Text = I18n.T("api_token_missing");
+                chkShowToken.Checked = false;
+                chkShowToken.Enabled = false;
+                btnCopyToken.Enabled = false;
+                return;
+            }
+            txtApiToken.Text = apiToken;
+            chkShowToken.Enabled = true;
+            btnCopyToken.Enabled = true;
+            ApplyTokenMask();
+        }
+
+        private void ApplyTokenMask()
+        {
+            if (apiToken.Length == 0) return;
+            txtApiToken.PasswordChar = chkShowToken.Checked ? '\0' : '•';
+        }
+
+        private void CopyText(string value)
+        {
+            try
+            {
+                Clipboard.SetText(value);
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.Record("settings", "api_copy_error", ex.GetType().Name);
+                MessageBox.Show(this, I18n.T("api_copy_failed"), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private static TableLayoutPanel BaseTable(Control parent)

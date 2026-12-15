@@ -25,6 +25,7 @@ namespace ZentraManager
                 TestRoundtrip();
                 TestCredentialPreservation();
                 TestSanitizerAndLogging();
+                TestRouterToken();
                 TestUpdatePreservation();
                 TestBridge();
                 Check("version_comparison", UpdateManager.CompareVersions("1.0.0.2", "1.0.0.1") > 0, "four-part versions");
@@ -102,6 +103,20 @@ namespace ZentraManager
             Check("logs_names_and_errors", log.Contains("fake-provider") && log.Contains("http=401") && log.Contains("test_error"), "provider, HTTP and cause recorded");
             Check("logs_no_sensitive_data", !log.Contains(secret) && log.Contains("REDACTED"), "secret filtered before disk");
             AppSettings.Current.LogsEnabled = false;
+        }
+
+        private static void TestRouterToken()
+        {
+            AppPaths.EnsureDataFolders();
+            string path = AppPaths.RouterTokenFile;
+            if (File.Exists(path)) File.Delete(path);
+            Check("router_token_missing", AppPaths.ReadRouterToken() == "", "missing file returns empty token");
+            File.WriteAllText(path, "curto", new UTF8Encoding(false));
+            Check("router_token_short", AppPaths.ReadRouterToken() == "", "token shorter than 32 chars is rejected");
+            string token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+            File.WriteAllText(path, "  " + token + "\r\n", new UTF8Encoding(false));
+            Check("router_token_read", AppPaths.ReadRouterToken() == token, "whitespace removed; valid token returned without logging");
+            File.Delete(path);
         }
 
         private static void TestUpdatePreservation()
