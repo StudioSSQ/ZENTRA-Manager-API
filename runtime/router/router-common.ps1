@@ -58,6 +58,9 @@ function Protect-RouterLogText([string]$text) {
     $safe = [regex]::Replace($safe, '(?i)\bBearer\s+[^\s,;"]+', 'Bearer [REDACTED]')
     $safe = [regex]::Replace($safe, '(?i)(api[_-]?key|access[_-]?token|token|secret|password|authorization)\s*([:=])\s*[^\s,;}]+', '$1$2[REDACTED]')
     $safe = [regex]::Replace($safe, '(?<=accounts/)[0-9a-fA-F]{16,}(?=/)', '[REDACTED-ACCOUNT]')
+    # token do proprio roteador: nunca pode aparecer em log, nem em cauda de erro
+    $segredo = $script:RouterTokenSecret
+    if ($segredo -and ([string]$segredo).Length -ge 8) { $safe = $safe.Replace([string]$segredo, '[REDACTED-TOKEN]') }
     if ($env:USERPROFILE) { $safe = $safe.Replace($env:USERPROFILE, '<user>') }
     if ($safe.Length -gt 900) { $safe = $safe.Substring(0, 900) + '…' }
     return $safe
@@ -218,4 +221,104 @@ function Read-RequestBody($ctx) {
     $txt = $sr.ReadToEnd()
     $sr.Close()
     return $txt
+}
+
+# ---------------------------------------------------------------------------
+# Token local do roteador.
+#
+# Escutar em 127.0.0.1 nao basta: qualquer pagina aberta no navegador do usuario
+# consegue fazer POST para http://127.0.0.1:8765. Por isso toda rota exige
+# Authorization: Bearer <token>. O token e' aleatorio (32 bytes), gerado uma vez
+# e guardado em <DataDir>\state\router-token.txt, dentro do perfil do usuario.
+# O lancador (zentra-router.exe) le o mesmo arquivo e devolve o token ao cliente
+# de conversa, entao a chave acompanha o roteador sem o usuario digitar nada.
+# ---------------------------------------------------------------------------
+
+function Get-RouterTokenPath([string]$dataDir) {
+    return (Join-Path (Join-Path $dataDir 'state') 'router-token.txt')
+}
+
+function New-RouterTokenValue {
+    $bytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($b in $bytes) { [void]$sb.Append($b.ToString('x2')) }
+    return $sb.ToString()
+}
+
+function Read-RouterTokenFile([string]$path) {
+    if (-not (Test-Path $path)) { return '' }
+    try {
+        $t = [string]([System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8))
+        $t = [regex]::Replace($t, '\s', '')
+        if ($t.Length -ge 32) { return $t }
+    } catch { }
+    return ''
+}
+
+# Le o token do disco; se nao existir (ou estiver corrompido), cria um novo.
+function Get-RouterToken([string]$dataDir) {
+    $path = Get-RouterTokenPath $dataDir
+    $dir = Split-Path -Parent $path
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
+    for ($i = 0; $i -lt 6; $i++) {
+        $atual = Read-RouterTokenFile $path
+        if ($atual) { return $atual }
+        $novo = New-RouterTokenValue
+        try {
+            $enc = New-Object System.Text.UTF8Encoding($false)
+            [System.IO.File]::WriteAllText($path, $novo, $enc)
+            return $novo
+        } catch {
+            Start-Sleep -Milliseconds 60
+        }
+    }
+    $final = Read-RouterTokenFile $path
+    if ($final) { return $final }
+    throw "Nao foi possivel criar o token do roteador em $path"
+}
+
+# ---------------------------------------------------------------------------
+# Porteiro aplicado a TODAS as rotas, antes de qualquer despacho.
+#
+#   1. Host   - aceita somente "127.0.0.1:<porta>". Bloqueia DNS rebinding: um
+#               site externo que resolve para 127.0.0.1 chega com outro Host.
+#   2. Origem - rejeita requisicao de navegador (cabecalhos Origin ou
+#               Sec-Fetch-Site). Cliente OpenAI legitimo nao envia esses campos.
+#   3. Token  - exige "Authorization: Bearer <token do arquivo>".
+#
+# Devolve @{ ok = $true } ou @{ ok = $false; status = 401|403; motivo = '...' }.
+# O motivo e' um rotulo fixo: o token nunca entra na resposta nem no log.
+# ---------------------------------------------------------------------------
+
+function Test-RouterAccess($ctx, [int]$port, [string]$token, [bool]$allowLegacy) {
+    $hostRecebido = ''
+    try { $hostRecebido = [string]$ctx.Request.Headers['Host'] } catch { }
+    if (-not $hostRecebido) { return @{ ok = $false; status = 403; motivo = 'host-ausente' } }
+    if ($hostRecebido.Trim().ToLowerInvariant() -ne "127.0.0.1:$port") {
+        return @{ ok = $false; status = 403; motivo = 'host-invalido' }
+    }
+
+    $origem = ''
+    try { $origem = [string]$ctx.Request.Headers['Origin'] } catch { }
+    if ($origem) { return @{ ok = $false; status = 403; motivo = 'origem-navegador' } }
+    $fetchSite = ''
+    try { $fetchSite = [string]$ctx.Request.Headers['Sec-Fetch-Site'] } catch { }
+    if ($fetchSite) { return @{ ok = $false; status = 403; motivo = 'requisicao-de-navegador' } }
+
+    $auth = ''
+    try { $auth = [string]$ctx.Request.Headers['Authorization'] } catch { }
+    if (-not $auth) { return @{ ok = $false; status = 401; motivo = 'token-ausente' } }
+    if (-not ($auth -match '^(?i)Bearer\s+(\S+)\s*$')) {
+        return @{ ok = $false; status = 401; motivo = 'esquema-invalido' }
+    }
+    $enviado = $Matches[1]
+    if ($token -and [string]::Equals($enviado, $token, [System.StringComparison]::Ordinal)) {
+        return @{ ok = $true; legado = $false }
+    }
+    if ($allowLegacy -and [string]::Equals($enviado, 'local', [System.StringComparison]::Ordinal)) {
+        return @{ ok = $true; legado = $true }
+    }
+    return @{ ok = $false; status = 401; motivo = 'token-invalido' }
 }
