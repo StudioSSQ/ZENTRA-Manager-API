@@ -1,0 +1,316 @@
+// Formulario de provedor e gaveta pesquisavel de modelos.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace ZentraManager
+{
+    public sealed class ProviderForm : Form
+    {
+        public Provider Resultado;
+        public string ChaveNova = "";
+
+        private readonly string originalKeySource;
+        private readonly ComboBox cboPreset = new ComboBox();
+        private readonly Label lblPresetInfo = new Label();
+        private readonly TextBox txtId = Ui.TextBox(false);
+        private readonly TextBox txtModel = Ui.TextBox(false);
+        private readonly TextBox txtUrl = Ui.TextBox(false);
+        private readonly TextBox txtKey = Ui.TextBox(true);
+        private readonly Label lblKeyInfo = new Label();
+        private readonly Label lblTest = new Label();
+        private readonly Button btnModels = Ui.Button(I18n.T("browse_models"), false, 150);
+        private readonly Button btnTest = Ui.Button(I18n.T("test_now"), false, 120);
+        private readonly ToolTip tips = Ui.Tips();
+        private bool loading;
+
+        public ProviderForm(Provider existing)
+        {
+            originalKeySource = existing == null ? "" : existing.KeySource;
+            Text = I18n.T(existing == null ? "add_provider" : "edit_provider");
+            Ui.SetIcon(this); StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
+            ClientSize = new Size(680, 510); Font = new Font("Segoe UI", 9F); BackColor = Ui.Background; Padding = new Padding(14);
+
+            TableLayoutPanel table = new TableLayoutPanel();
+            table.Dock = DockStyle.Top; table.AutoSize = true; table.ColumnCount = 2; table.RowCount = 7;
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            Controls.Add(table);
+
+            cboPreset.Name = "cboPreset"; cboPreset.DropDownStyle = ComboBoxStyle.DropDownList;
+            foreach (Preset p in Presets()) cboPreset.Items.Add(p);
+            cboPreset.SelectedIndex = 0; cboPreset.Dock = DockStyle.Fill;
+            AddRow(table, 0, I18n.T("preset"), cboPreset, I18n.T("tip_preset"));
+            lblPresetInfo.AutoSize = true; lblPresetInfo.MaximumSize = new Size(510, 0); lblPresetInfo.ForeColor = Ui.Muted;
+            lblPresetInfo.Font = new Font("Segoe UI", 8.25F, FontStyle.Italic);
+            table.Controls.Add(new Label(), 0, 1); table.Controls.Add(lblPresetInfo, 1, 1);
+
+            txtId.Name = "txtId"; AddRow(table, 2, I18n.T("identifier"), txtId, I18n.T("tip_identifier"));
+            Panel modelLine = new Panel { Dock = DockStyle.Fill, Height = 30, MinimumSize = new Size(0, 30) };
+            txtModel.Name = "txtModel"; txtModel.Dock = DockStyle.Fill; modelLine.Controls.Add(txtModel);
+            btnModels.Name = "btnModels"; btnModels.Dock = DockStyle.Right; btnModels.Margin = new Padding(0); modelLine.Controls.Add(btnModels);
+            AddRow(table, 3, I18n.T("model"), modelLine, I18n.T("tip_model"));
+            tips.SetToolTip(btnModels, I18n.T("tip_browse_models"));
+            txtUrl.Name = "txtUrl"; AddRow(table, 4, I18n.T("api_url"), txtUrl, I18n.T("tip_url"));
+            txtKey.Name = "txtKey"; AddRow(table, 5, I18n.T("api_key"), txtKey, I18n.T("tip_key"));
+            lblKeyInfo.AutoSize = true; lblKeyInfo.MaximumSize = new Size(510, 0); lblKeyInfo.ForeColor = Ui.Muted;
+            table.Controls.Add(new Label(), 0, 6); table.Controls.Add(lblKeyInfo, 1, 6);
+
+            Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 100 };
+            Controls.Add(footer);
+            lblTest.Dock = DockStyle.Top; lblTest.Height = 48; lblTest.ForeColor = Ui.Muted; footer.Controls.Add(lblTest);
+            FlowLayoutPanel buttons = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.RightToLeft, WrapContents = false
+            };
+            footer.Controls.Add(buttons);
+            Button ok = Ui.Button(I18n.T("save"), true, 104); ok.Name = "btnProviderSave"; buttons.Controls.Add(ok);
+            Button cancel = Ui.Button(I18n.T("cancel"), false, 104); cancel.Name = "btnProviderCancel"; buttons.Controls.Add(cancel);
+            btnTest.Name = "btnTest"; buttons.Controls.Add(btnTest);
+            AcceptButton = ok; CancelButton = cancel;
+            tips.SetToolTip(ok, I18n.T("tip_provider_save"));
+            tips.SetToolTip(btnTest, I18n.T("tip_test"));
+
+            cboPreset.SelectedIndexChanged += PresetChanged;
+            btnModels.Click += delegate { BrowseModels(); };
+            btnTest.Click += delegate { Test(); };
+            ok.Click += delegate { Confirm(); };
+            cancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
+
+            if (existing != null)
+            {
+                loading = true;
+                txtId.Text = existing.Id; txtModel.Text = existing.Model; txtUrl.Text = existing.BaseUrl;
+                UpdateExistingKeyInfo(existing);
+                loading = false;
+            }
+        }
+
+        private static Preset[] Presets()
+        {
+            return new[]
+            {
+                new Preset(I18n.T("choose_preset"), "", "", "", "", ""),
+                new Preset("Gemini", "gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-3.8-flash",
+                    "Plano gratuito com cota por modelo; confira o AI Studio.", "Free tier with model-specific quota; check AI Studio."),
+                new Preset("Groq", "groq", "https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-120b",
+                    "Cota gratuita por minuto e por dia; consulte os limites atuais.", "Free per-minute and daily quota; check current limits."),
+                new Preset("Cloudflare Workers AI", "cloudflare", "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions", "@cf/zai-org/glm-4.7-flash",
+                    "Também exige a variável CLOUDFLARE_ACCOUNT_ID. O catálogo pode não ser liberado pela chave de inferência.", "Also requires CLOUDFLARE_ACCOUNT_ID. The inference key may not be allowed to list the catalog."),
+                new Preset("Z.ai (GLM)", "zai", "https://api.z.ai/api/paas/v4/chat/completions", "glm-4.7-flash",
+                    "Consulte quais modelos estão marcados como Free na sua conta.", "Check which models are marked Free in your account."),
+                new Preset("Cohere", "cohere", "https://api.cohere.com/compatibility/v1/chat/completions", "command-a",
+                    "Conta trial com limites próprios; consulte os termos do provedor.", "Trial account with its own limits; check the provider terms."),
+                new Preset("Nvidia NIM", "nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", "nvidia/nemotron-3.5-lightning-30b-a3b",
+                    "Disponibilidade e créditos dependem da conta Nvidia.", "Availability and credits depend on the Nvidia account."),
+                new Preset("OpenRouter", "openrouter", "https://openrouter.ai/api/v1/chat/completions", "nvidia/nemotron-3.5-lightning:free",
+                    "Modelos :free possuem limites diários que podem mudar.", ":free models have daily limits that may change."),
+                new Preset("Kilo", "kilo", "https://api.kilo.ai/api/openrouter/v1/chat/completions", "nvidia/nemotron-3.5-lightning:free",
+                    "Usa o login do Kilo existente no PC.", "Uses the existing Kilo login on this PC.", false, true),
+                new Preset("Fortytwo", "fortytwo", "https://api.fortytwo.network/v1/chat/completions", "deepseek/deepseek-v4.1-flash-1017:free",
+                    "Modelos :free; pode ser mais lento.", ":free models; it may be slower."),
+                new Preset("Pollinations", "pollinations", "https://text.pollinations.ai/openai", "openai-fast",
+                    "Sem chave; respeite o limite e os termos do serviço.", "No key; respect the service limit and terms.", true, false),
+                new Preset("Local (Ollama)", "local", "http://127.0.0.1:11434/v1/chat/completions", "qwen3:4b",
+                    "Execução local; requer Ollama e o modelo instalado.", "Local execution; requires Ollama and the model installed.", true, false)
+            };
+        }
+
+        private void AddRow(TableLayoutPanel table, int row, string label, Control field, string tip)
+        {
+            Label l = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 9, 8, 0) };
+            tips.SetToolTip(l, tip); tips.SetToolTip(field, tip);
+            table.Controls.Add(l, 0, row); field.Dock = DockStyle.Fill; field.Margin = new Padding(0, 6, 0, 4); table.Controls.Add(field, 1, row);
+        }
+
+        private void UpdateExistingKeyInfo(Provider p)
+        {
+            if (p.KeySource == "kilo") lblKeyInfo.Text = I18n.T("key_kilo_login");
+            else if (string.IsNullOrEmpty(p.KeySource)) lblKeyInfo.Text = I18n.T("key_not_needed");
+            else if (!string.IsNullOrEmpty(ApiProbe.LerChave(p.KeySource))) lblKeyInfo.Text = I18n.T("key_saved_env", EnvLabel(p.KeySource));
+            else lblKeyInfo.Text = I18n.T("key_missing_source", EnvLabel(p.KeySource));
+        }
+
+        private static string EnvLabel(string source)
+        {
+            return source != null && source.StartsWith("env:") ? source.Substring(4) : source;
+        }
+
+        private void PresetChanged(object sender, EventArgs e)
+        {
+            if (loading) return;
+            Preset p = cboPreset.SelectedItem as Preset;
+            if (p == null || string.IsNullOrEmpty(p.Id)) { lblPresetInfo.Text = ""; return; }
+            txtId.Text = p.Id; txtModel.Text = p.Model; txtUrl.Text = p.Url; lblPresetInfo.Text = p.Description; lblTest.Text = "";
+            if (p.KiloLogin) lblKeyInfo.Text = I18n.T("key_kilo_login");
+            else if (p.NoKey) lblKeyInfo.Text = I18n.T("key_not_needed");
+            else lblKeyInfo.Text = I18n.T("key_paste_env", ApiProbe.EnvNamePara(p.Id));
+        }
+
+        private Provider BuildProvider()
+        {
+            Provider p = new Provider { Id = txtId.Text.Trim(), Model = txtModel.Text.Trim(), BaseUrl = txtUrl.Text.Trim() };
+            Preset preset = cboPreset.SelectedItem as Preset;
+            string typed = txtKey.Text.Trim();
+            ChaveNova = "";
+            if (preset != null && preset.Id == p.Id && preset.KiloLogin || p.Id == "kilo") p.KeySource = "kilo";
+            else if (preset != null && preset.Id == p.Id && preset.NoKey || p.Id == "pollinations" || p.Id == "local") p.KeySource = "";
+            else if (!string.IsNullOrEmpty(typed))
+            {
+                p.KeySource = "env:" + ApiProbe.EnvNamePara(p.Id); ChaveNova = typed;
+            }
+            else if (!string.IsNullOrEmpty(originalKeySource)) p.KeySource = originalKeySource;
+            else p.KeySource = "env:" + ApiProbe.EnvNamePara(p.Id);
+            return p;
+        }
+
+        private bool ValidateProvider(Provider p)
+        {
+            if (p.Id.Length == 0) { Warn(I18n.T("invalid_id_empty")); return false; }
+            if (!System.Text.RegularExpressions.Regex.IsMatch(p.Id, "^[a-z0-9_-]+$")) { Warn(I18n.T("invalid_id_chars")); return false; }
+            if (p.Model.Length == 0) { Warn(I18n.T("invalid_model")); return false; }
+            if (!p.BaseUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !p.BaseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) { Warn(I18n.T("invalid_url")); return false; }
+            if (p.KeySource.StartsWith("env:") && string.IsNullOrEmpty(ApiProbe.LerChave(p.KeySource)) && string.IsNullOrEmpty(ChaveNova)) { Warn(I18n.T("invalid_key")); return false; }
+            return true;
+        }
+
+        private void Warn(string text) { Diagnostics.Record("provider_form", "validation", text); MessageBox.Show(this, text, I18n.T("missing_info"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+
+        private void Confirm()
+        {
+            Provider p = BuildProvider();
+            if (!ValidateProvider(p)) return;
+            Resultado = p; DialogResult = DialogResult.OK; Close();
+        }
+
+        private string PrepareProcessKey(Provider p, out string previous)
+        {
+            previous = null;
+            if (!p.KeySource.StartsWith("env:") || string.IsNullOrEmpty(ChaveNova)) return "";
+            string name = p.KeySource.Substring(4);
+            previous = Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.Process);
+            Environment.SetEnvironmentVariable(name, ChaveNova, EnvironmentVariableTarget.Process);
+            return name;
+        }
+
+        private static void RestoreProcessKey(string name, string previous)
+        {
+            if (!string.IsNullOrEmpty(name)) Environment.SetEnvironmentVariable(name, previous, EnvironmentVariableTarget.Process);
+        }
+
+        private void BrowseModels()
+        {
+            Provider p = BuildProvider();
+            if (string.IsNullOrEmpty(p.BaseUrl) || !p.BaseUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)) { Warn(I18n.T("need_url_models")); return; }
+            string previous; string temporaryKey = PrepareProcessKey(p, out previous);
+            btnModels.Enabled = false; btnTest.Enabled = false; lblTest.ForeColor = Ui.Muted; lblTest.Text = I18n.T("searching_models");
+            Thread thread = new Thread(delegate()
+            {
+                ListaModelos list = Modelos.Listar(p, 45);
+                RestoreProcessKey(temporaryKey, previous);
+                Diagnostics.Record("models", list.Itens.Count > 0 ? "catalog_ok" : "catalog_error", "name=" + p.Id + "; count=" + list.Itens.Count + "; cause=" + list.Erro);
+                try
+                {
+                    BeginInvoke(new Action(delegate()
+                    {
+                        btnModels.Enabled = true; btnTest.Enabled = true;
+                        if (list.Itens.Count == 0) { lblTest.ForeColor = Color.Firebrick; lblTest.Text = I18n.T("list_failed", list.Erro); return; }
+                        lblTest.ForeColor = Color.ForestGreen;
+                        lblTest.Text = I18n.T("models_found", list.Itens.Count, list.Local ? I18n.T("local_catalog") : "");
+                        using (ModelPickerForm picker = new ModelPickerForm(list.Itens, p.Id, txtModel.Text.Trim()))
+                        {
+                            if (picker.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(picker.Escolhido))
+                            {
+                                txtModel.Text = picker.Escolhido; lblTest.Text = I18n.T("model_chosen", picker.Escolhido);
+                            }
+                        }
+                    }));
+                }
+                catch { }
+            });
+            thread.IsBackground = true; thread.Start();
+        }
+
+        private void Test()
+        {
+            Provider p = BuildProvider();
+            if (p.Id.Length == 0 || p.Model.Length == 0 || !p.BaseUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)) { Warn(I18n.T("need_fields_test")); return; }
+            string previous; string temporaryKey = PrepareProcessKey(p, out previous);
+            btnTest.Enabled = false; lblTest.ForeColor = Ui.Muted; lblTest.Text = I18n.T("testing");
+            Thread thread = new Thread(delegate()
+            {
+                ResultadoTeste r = ApiProbe.Rodar(p, 60);
+                RestoreProcessKey(temporaryKey, previous);
+                Diagnostics.ProviderResult(p.Id, p.Model, r.Ok, r.Codigo, r.Ms, r.Causa);
+                try
+                {
+                    BeginInvoke(new Action(delegate()
+                    {
+                        btnTest.Enabled = true; lblTest.ForeColor = r.Ok ? Color.ForestGreen : Color.Firebrick;
+                        lblTest.Text = I18n.T(r.Ok ? "test_pass" : "test_fail", r.Mensagem);
+                    }));
+                }
+                catch { }
+            });
+            thread.IsBackground = true; thread.Start();
+        }
+    }
+
+    public sealed class ModelPickerForm : Form
+    {
+        public string Escolhido = "";
+        private readonly List<ModelItem> all;
+        private readonly TextBox txtSearch = Ui.TextBox(false);
+        private readonly ListBox list = new ListBox();
+        private readonly Label info = new Label();
+        private readonly Button use = Ui.Button(I18n.T("use_this"), true, 110);
+
+        public ModelPickerForm(List<ModelItem> items, string origin, string current)
+        {
+            all = items; Text = I18n.T("models_title", origin); Ui.SetIcon(this);
+            StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(680, 570); MinimumSize = new Size(500, 400);
+            Font = new Font("Segoe UI", 9F); BackColor = Color.White; Padding = new Padding(12);
+            TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42)); root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+            Controls.Add(root);
+            Panel top = new Panel { Dock = DockStyle.Fill };
+            Label label = new Label { Text = I18n.T("search_model"), AutoSize = true, Location = new Point(0, 10) }; top.Controls.Add(label);
+            txtSearch.Name = "txtModelSearch"; txtSearch.Location = new Point(112, 6); txtSearch.Width = 500; txtSearch.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+            top.Controls.Add(txtSearch); root.Controls.Add(top, 0, 0);
+            list.Name = "lstModels"; list.Dock = DockStyle.Fill; list.IntegralHeight = false; list.Font = new Font("Consolas", 9.5F); list.HorizontalScrollbar = true;
+            root.Controls.Add(list, 0, 1); info.AutoSize = true; info.ForeColor = Ui.Muted; root.Controls.Add(info, 0, 2);
+            FlowLayoutPanel buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
+            root.Controls.Add(buttons, 0, 3); use.Name = "btnUseModel"; buttons.Controls.Add(use);
+            Button cancel = Ui.Button(I18n.T("cancel"), false, 110); cancel.DialogResult = DialogResult.Cancel; buttons.Controls.Add(cancel);
+            AcceptButton = use; CancelButton = cancel;
+            txtSearch.TextChanged += delegate { Filter(); };
+            list.DoubleClick += delegate { Use(); }; use.Click += delegate { Use(); };
+            list.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { Use(); e.Handled = true; } };
+            Filter();
+            foreach (object o in list.Items)
+            {
+                ModelItem m = o as ModelItem;
+                if (m != null && string.Equals(m.Id, current, StringComparison.OrdinalIgnoreCase)) { list.SelectedItem = m; break; }
+            }
+            Shown += delegate { txtSearch.Focus(); };
+        }
+
+        private void Filter()
+        {
+            string q = txtSearch.Text.Trim(); list.BeginUpdate(); list.Items.Clear();
+            foreach (ModelItem m in all) if (q.Length == 0 || m.Id.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) list.Items.Add(m);
+            list.EndUpdate(); info.Text = I18n.T("models_count", list.Items.Count, all.Count);
+            if (list.Items.Count > 0 && list.SelectedIndex < 0) list.SelectedIndex = 0;
+        }
+
+        private void Use()
+        {
+            ModelItem m = list.SelectedItem as ModelItem; if (m == null) return;
+            Escolhido = m.Id; DialogResult = DialogResult.OK; Close();
+        }
+    }
+}

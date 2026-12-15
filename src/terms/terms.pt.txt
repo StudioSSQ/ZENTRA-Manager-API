@@ -1,0 +1,35 @@
+========================================================================
+TERMOS DE USO E LICENÇA — ZENTRA MANAGER API v1.0.0.1
+========================================================================
+
+Última atualização: 13 de dezembro de 2026
+
+Bem-vindo ao ZENTRA Manager API. Estes Termos regem o uso do aplicativo e estão protegidos pela licença GPLv3. Ao instalar ou usar o aplicativo, você concorda com os termos abaixo.
+
+1. O QUE ESSE APLICATIVO FAZ
+   O ZENTRA Manager API é um agregador de provedores de Inteligência Artificial (ex.: Gemini, Groq, Cloudflare, OpenRouter). Ele centraliza múltiplas chaves de API em um único ambiente e atua como um roteador, alternando automaticamente entre provedores caso a cota de um acabe. O objetivo é simplificar a conexão com aplicativos de conversa (OpenCode, Goose, Kilo AI, etc.) sem expor chaves ou configurações complexas.
+
+2. LICENÇA DE CÓDIGO ABERTO (GPLv3)
+   Este é um software livre e de código aberto, licenciado sob a GNU General Public License v3.0 (GPLv3). Isso significa que:
+   - Você tem a liberdade de executar, estudar, modificar e redistribuir o código.
+   - Qualquer modificação ou versão derivada deste aplicativo que for distribuída publicamente DEVE ser obrigatoriamente de código aberto e mantida sob a mesma licença GPLv3.
+
+3. PROTEÇÃO DE IDENTIDADE E CRÉDITOS (TERMOS ADICIONAIS - SEÇÃO 7)
+   Para proteger a reputação do projeto original e dos desenvolvedores, qualquer versão modificada ou derivada deste software deve obrigatoriamente:
+   - Manter, de forma clara e visível, os créditos originais ao Studio SSQ e ao ZENTRA Manager API.
+   - Indicar explicitamente que a versão foi modificada por terceiros, incluindo a data da alteração.
+   - Não utilizar o nome "ZENTRA Manager API" ou "Studio SSQ" para fins comerciais ou promocionais sem autorização prévia por escrito.
+
+4. AVISO IMPORTANTE — ISENÇÃO DE GARANTIAS E RESPONSABILIDADE
+   Este aplicativo está em sua primeira versão e é fornecido "NO ESTADO EM QUE SE ENCONTRA" (as is), sem garantias de qualquer tipo, expressas ou implícitas.
+   - O autor e o Studio SSQ NÃO se responsabilizam por danos diretos ou indiretos, perda de dados, lucros cessantes, falhas de conexão ou prejuízos decorrentes do uso ou da incapacidade de usar este aplicativo.
+   - O uso deste software é de sua inteira responsabilidade. Você é o único responsável pelas chaves de API inseridas e pelo cumprimento dos termos de serviço de cada provedor.
+
+5. PRIVACIDADE E LOGS OPCIONAIS
+   - O aplicativo não coleta dados automaticamente.
+   - Os logs vêm DESATIVADOS por padrão. Se ativados, eles registram apenas informações de diagnóstico (ação, hora, descrição do evento) e NUNCA dados sensíveis (senhas, chaves de API, tokens ou conteúdo de conversas).
+   - O envio dos logs para o desenvolvedor é opcional e serve exclusivamente para a melhoria contínua do software.
+
+6. ACEITAÇÃO
+   Ao clicar em "Concordar", instalar ou utilizar o ZENTRA Manager API, você declara que leu, compreendeu e aceita todos os termos e condições aqui descritos.
+========================================================================

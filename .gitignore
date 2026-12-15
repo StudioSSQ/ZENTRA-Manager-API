@@ -1,0 +1,42 @@
+# --- Gerado pelo build (nao versionar) ---
+app/*.exe
+app/router/
+app/terms/
+app/update.json
+bin/
+obj/
+
+# --- Dados do usuario, chaves e segredos ---
+data/
+logs/
+state/
+02_Logs/
+providers.json
+providers.*.json
+custom_router.json
+custom_providers/
+settings.json
+.env
+.env.*
+*.key
+*.pem
+auth.json
+secrets.json
+roundtrip-check.json
+
+# --- Artefatos de teste e backups ---
+tests/artifacts/
+src/backups/
+*.bak
+*.log
+*.lock
+
+# --- Sistema ---
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# --- Trabalho local (fica so no PC, nunca vai para o Git) ---
+.opencode/
+AGENTS.md
+opencode.jsonc

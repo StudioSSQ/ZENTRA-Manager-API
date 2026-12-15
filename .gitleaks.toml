@@ -1,0 +1,11 @@
+# Configuracao do gitleaks para o repositorio publico.
+# Nenhuma entrada abaixo e segredo real: sao literais usados no autoteste do sanitizador.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Literais de teste do sanitizador (falsos positivos conhecidos)"
+paths = ['''src/SelfTests\.cs$''']
+regexTarget = "match"
+regexes = ['''abc123456789''', '''fake-secret-XYZ-123456''']

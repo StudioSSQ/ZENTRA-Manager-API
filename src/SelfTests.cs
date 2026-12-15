@@ -1,0 +1,135 @@
+// Autoteste sem janela. Nao altera o providers.json real; usa arquivos temporarios.
+using System;
+using System.IO;
+using System.Reflection;
+using System.Text;
+
+namespace ZentraManager
+{
+    public static class SelfTests
+    {
+        private static StringBuilder output;
+        private static bool ok = true;
+
+        public static int Run()
+        {
+            output = new StringBuilder(); ok = true;
+            output.AppendLine(AppInfo.Nome + " selftest " + AppInfo.Versao);
+            try
+            {
+                string i18nError;
+                Check("translation_catalog", I18n.Validate(out i18nError) && I18n.KeyCount > 100, i18nError + " keys=" + I18n.KeyCount);
+                Check("terms_pt", ContainsAll(Legal.Terms(Idioma.Portugues), "GPLv3", "Studio SSQ", "DESATIVADOS", "primeira versão"), "required legal notices");
+                Check("terms_en", ContainsAll(Legal.Terms(Idioma.Ingles), "GPLv3", "Studio SSQ", "DISABLED", "first version"), "required legal notices");
+                Check("default_logs_off", !AppSettings.Current.LogsEnabled, "factory default must be false in isolated test home");
+                TestRoundtrip();
+                TestCredentialPreservation();
+                TestSanitizerAndLogging();
+                TestUpdatePreservation();
+                TestBridge();
+                Check("version_comparison", UpdateManager.CompareVersions("1.0.0.2", "1.0.0.1") > 0, "four-part versions");
+                output.AppendLine(ok ? "RESULT: PASS" : "RESULT: FAIL");
+            }
+            catch (Exception ex)
+            {
+                ok = false; output.AppendLine("FATAL: " + Diagnostics.Sanitize(ex.ToString())); output.AppendLine("RESULT: FAIL");
+            }
+            try { Directory.CreateDirectory(AppPaths.Root); File.WriteAllText(Path.Combine(AppPaths.Root, "selftest.txt"), output.ToString(), new UTF8Encoding(false)); } catch { }
+            return ok ? 0 : 3;
+        }
+
+        private static bool ContainsAll(string text, params string[] values)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            foreach (string value in values) if (!text.Contains(value)) return false;
+            return true;
+        }
+
+        private static void Check(string name, bool condition, string detail)
+        {
+            if (!condition) ok = false;
+            output.AppendLine((condition ? "[PASS] " : "[FAIL] ") + name + (string.IsNullOrEmpty(detail) ? "" : " | " + Diagnostics.Sanitize(detail)));
+        }
+
+        private static void TestRoundtrip()
+        {
+            ConfigStore a = new ConfigStore();
+            a.Cadeia.Add(new Provider { Id = "teste", BaseUrl = "https://example.com/${TEST_ID}/v1/chat/completions", Model = "modelo-\"x\"", KeySource = "env:TEST_KEY" });
+            a.Desativados.Add(new Provider { Id = "antigo", BaseUrl = "https://old.example/v1/chat/completions", Model = "old", KeySource = "env:OLD_KEY" });
+            string temp = Path.Combine(AppPaths.Root, "selftest-roundtrip.json");
+            File.WriteAllText(temp, a.GerarJson(), new UTF8Encoding(false));
+            ConfigStore b = ConfigStore.Carregar(temp);
+            Check("config_roundtrip_chain_disabled", a.Equivalent(b), "chain=1 disabled=1 special characters preserved");
+            File.Delete(temp);
+            if (File.Exists(AppPaths.ProvidersFile))
+            {
+                ConfigStore current = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                string generated = Path.Combine(AppPaths.Root, "selftest-current.json");
+                File.WriteAllText(generated, current.GerarJson(), new UTF8Encoding(false));
+                ConfigStore reread = ConfigStore.Carregar(generated);
+                Check("current_config_lossless", current.Equivalent(reread), "real file was not modified");
+                File.Delete(generated);
+            }
+        }
+
+        private static void TestCredentialPreservation()
+        {
+            Provider existing = new Provider { Id = "groq", BaseUrl = "https://api.groq.com/openai/v1/chat/completions", Model = "m", KeySource = "env:GROQ_API_KEY" };
+            using (ProviderForm form = new ProviderForm(existing))
+            {
+                MethodInfo method = typeof(ProviderForm).GetMethod("BuildProvider", BindingFlags.Instance | BindingFlags.NonPublic);
+                Provider result = (Provider)method.Invoke(form, null);
+                Check("edit_blank_key_preserves_source", result.KeySource == "env:GROQ_API_KEY" && string.IsNullOrEmpty(form.ChaveNova), "no credential rewrite when key field is blank");
+            }
+        }
+
+        private static void TestSanitizerAndLogging()
+        {
+            const string secret = "fake-secret-XYZ-123456";
+            Diagnostics.RememberSecret(secret);
+            string raw = "Bearer " + secret + " https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/v1 token=abc123456789";
+            string safe = Diagnostics.Sanitize(raw);
+            Check("sanitize_secrets", !safe.Contains(secret) && !safe.Contains("0123456789abcdef0123456789abcdef") && !safe.Contains("abc123456789") && safe.Contains("REDACTED"), safe);
+            AppPaths.EnsureDataFolders();
+            string file = Diagnostics.CurrentLogFile;
+            if (File.Exists(file)) File.Delete(file);
+            AppSettings.Current.LogsEnabled = false;
+            Diagnostics.Record("selftest", "disabled", "must not create file");
+            Check("logs_off_creates_no_file", !File.Exists(file), "optional logging really disabled");
+            AppSettings.Current.LogsEnabled = true;
+            Diagnostics.ProviderResult("fake-provider", "fake-model", false, 401, 12, "Bearer " + secret + " invalid");
+            string log = File.Exists(file) ? File.ReadAllText(file) : "";
+            Check("logs_names_and_errors", log.Contains("fake-provider") && log.Contains("http=401") && log.Contains("test_error"), "provider, HTTP and cause recorded");
+            Check("logs_no_sensitive_data", !log.Contains(secret) && log.Contains("REDACTED"), "secret filtered before disk");
+            AppSettings.Current.LogsEnabled = false;
+        }
+
+        private static void TestUpdatePreservation()
+        {
+            string root = Path.Combine(AppPaths.Root, "update-test");
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            string staging = Path.Combine(root, "staging"); string target = Path.Combine(root, "target");
+            Directory.CreateDirectory(staging); Directory.CreateDirectory(target);
+            Directory.CreateDirectory(Path.Combine(staging, "data")); Directory.CreateDirectory(Path.Combine(target, "data"));
+            File.WriteAllText(Path.Combine(staging, "app.txt"), "new");
+            File.WriteAllText(Path.Combine(target, "app.txt"), "old");
+            File.WriteAllText(Path.Combine(staging, "providers.json"), "must-not-copy");
+            File.WriteAllText(Path.Combine(target, "providers.json"), "user-config");
+            File.WriteAllText(Path.Combine(staging, "data", "providers.json"), "must-not-copy");
+            File.WriteAllText(Path.Combine(target, "data", "providers.json"), "user-data");
+            UpdateManager.ApplyFiles(staging, target);
+            Check("update_replaces_program", File.ReadAllText(Path.Combine(target, "app.txt")) == "new", "program updated");
+            Check("update_preserves_root_config", File.ReadAllText(Path.Combine(target, "providers.json")) == "user-config", "legacy config preserved");
+            Check("update_preserves_user_data", File.ReadAllText(Path.Combine(target, "data", "providers.json")) == "user-data", "data directory preserved");
+            Directory.Delete(root, true);
+        }
+
+        private static void TestBridge()
+        {
+            ConfigStore cfg = new ConfigStore(); cfg.Cadeia.Add(new Provider { Id = "gemini", Model = "m", BaseUrl = "https://example.com", KeySource = "env:SECRET" });
+            string json = ChatBridge.Gerar(cfg, Path.Combine(AppPaths.BaseDir, "router", "zentra-router.exe"));
+            Check("bridge_identity", json.Contains("\"display_name\": \"ZENTRA API\"") && json.Contains("\"name\": \"custom_router\""), "public name ZENTRA API; internal compatibility name preserved");
+            Check("bridge_no_credentials", !json.Contains("env:SECRET") && !json.Contains("Bearer"), "only local launcher and model aliases");
+        }
+    }
+}

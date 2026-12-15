@@ -1,0 +1,35 @@
+========================================================================
+TERMS OF USE AND LICENSE — ZENTRA MANAGER API v1.0.0.1
+========================================================================
+
+Last updated: December 13, 2026
+
+Welcome to ZENTRA Manager API. These Terms govern your use of the application and are protected by the GPLv3 license. By installing or using the application, you agree to the terms below.
+
+1. WHAT THIS APPLICATION DOES
+   ZENTRA Manager API is an aggregator of Artificial Intelligence providers (e.g., Gemini, Groq, Cloudflare, OpenRouter). It centralizes multiple API keys in a single environment and acts as a router, automatically switching between providers if one runs out of quota. Its purpose is to simplify connections to chat applications (OpenCode, Goose, Kilo AI, etc.) without exposing keys or complex configurations.
+
+2. OPEN-SOURCE LICENSE (GPLv3)
+   This is free and open-source software licensed under the GNU General Public License v3.0 (GPLv3). This means that:
+   - You have the freedom to run, study, modify, and redistribute the code.
+   - Any modification or derived version of this application distributed publicly MUST remain open source and be licensed under the same GPLv3 license.
+
+3. IDENTITY AND CREDIT PROTECTION (ADDITIONAL TERMS - SECTION 7)
+   To protect the reputation of the original project and its developers, any modified or derived version of this software must:
+   - Keep the original credits to Studio SSQ and ZENTRA Manager API clear and visible.
+   - Explicitly state that the version was modified by third parties, including the date of the alteration.
+   - Not use the names "ZENTRA Manager API" or "Studio SSQ" for commercial or promotional purposes without prior written authorization.
+
+4. IMPORTANT NOTICE — DISCLAIMER OF WARRANTIES AND LIABILITY
+   This application is in its first version and is provided "AS IS", without warranties of any kind, express or implied.
+   - The author and Studio SSQ are NOT liable for direct or indirect damages, data loss, loss of profits, connection failures, or losses arising from the use of or inability to use this application.
+   - You use this software entirely at your own risk. You are solely responsible for the API keys you enter and for complying with each provider's terms of service.
+
+5. PRIVACY AND OPTIONAL LOGS
+   - The application does not collect data automatically.
+   - Logs are DISABLED by default. If enabled, they record only diagnostic information (action, time, and event description) and NEVER sensitive data (passwords, API keys, tokens, or conversation content).
+   - Sending logs to the developer is optional and serves exclusively to support continuous software improvement.
+
+6. ACCEPTANCE
+   By clicking "Agree", installing, or using ZENTRA Manager API, you declare that you have read, understood, and accepted all the terms and conditions described herein.
+========================================================================
