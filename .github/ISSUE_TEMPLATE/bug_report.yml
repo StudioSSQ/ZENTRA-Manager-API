@@ -1,4 +1,4 @@
-name: 🐛 Relatar bug
+name: Relatar bug
 description: Reporte um bug ou comportamento inesperado do ZENTRA Manager
 title: "[Bug]: "
 labels: ["bug"]
