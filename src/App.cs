@@ -68,6 +68,7 @@ namespace ZentraManager
         public static string ProvidersFile { get { return Path.Combine(DataFolder, "providers.json"); } }
         public static string LogsFolder { get { return Path.Combine(DataFolder, "logs"); } }
         public static string StateFolder { get { return Path.Combine(DataFolder, "state"); } }
+        public static string RouterTokenFile { get { return Path.Combine(StateFolder, "router-token.txt"); } }
         public static string UpdateConfigFile { get { return Path.Combine(BaseDir, "update.json"); } }
         public static string RouterExe { get { return Path.Combine(BaseDir, "router", "zentra-router.exe"); } }
         public static string LogoFile { get { return Path.Combine(BaseDir, "assets", "logo.png"); } }
@@ -79,6 +80,26 @@ namespace ZentraManager
             Directory.CreateDirectory(DataFolder);
             Directory.CreateDirectory(LogsFolder);
             Directory.CreateDirectory(StateFolder);
+        }
+
+        // Le o token local do roteador sem cache e sem gravar em log.
+        // Mesma regra do router-common.ps1: remove espacos e exige 32 caracteres ou mais.
+        // Retorna string vazia quando o arquivo nao existe ou o conteudo e invalido.
+        public static string ReadRouterToken()
+        {
+            try
+            {
+                string path = RouterTokenFile;
+                if (!File.Exists(path)) return "";
+                string token = File.ReadAllText(path, Encoding.UTF8);
+                token = Regex.Replace(token, @"\s", "");
+                if (token.Length < 32) return "";
+                return token;
+            }
+            catch
+            {
+                return "";
+            }
         }
     }
 

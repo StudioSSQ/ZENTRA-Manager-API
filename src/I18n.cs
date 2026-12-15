@@ -67,7 +67,7 @@ namespace ZentraManager
             Add("tip_clear", "Devolve todos os provedores à fila agora.", "Returns all providers to the queue now.");
             Add("tip_connect", "Configura o cliente compatível detectado ou fornece os dados para qualquer aplicativo com API OpenAI.", "Configures a detected compatible client or provides details for any OpenAI API application.");
             Add("tip_stop", "Encerra o roteador. A próxima conexão o inicia novamente com a configuração salva.", "Stops the router. The next connection starts it again with the saved configuration.");
-            Add("tip_settings", "Idioma, pasta de dados, atalhos, logs opcionais e atualizações.", "Language, data folder, shortcuts, optional logs, and updates.");
+            Add("tip_settings", "Idioma, pasta de dados, atalhos, logs opcionais, atualizações e dados de conexão da API.", "Language, data folder, shortcuts, optional logs, updates, and API connection details.");
             Add("tip_export", "Cria um relatório filtrado para você revisar e enviar. Nada é transmitido automaticamente.", "Creates a filtered report for you to review and send. Nothing is transmitted automatically.");
 
             Add("router_online", "roteador no ar • porta {0}", "router online • port {0}");
@@ -158,6 +158,16 @@ namespace ZentraManager
             Add("settings_general", "Geral", "General");
             Add("settings_diagnostics", "Diagnóstico", "Diagnostics");
             Add("settings_updates", "Atualizações", "Updates");
+            Add("settings_api", "API / Integração", "API / Integration");
+            Add("api_endpoint_label", "Endpoint local (OpenAI-compatible):", "Local endpoint (OpenAI-compatible):");
+            Add("api_copy_url", "Copiar URL", "Copy URL");
+            Add("api_key_label", "Chave de API (token do roteador):", "API key (router token):");
+            Add("api_show_key", "Mostrar chave", "Show key");
+            Add("api_copy_key", "Copiar chave", "Copy key");
+            Add("api_token_missing", "(token não encontrado — inicie o roteador primeiro)", "(token not found — start the router first)");
+            Add("api_help_opencode", "No OpenCode, escolha o provider ZENTRA Manager e cole esta chave no campo 'Chave de API do ZENTRA Manager'.", "In OpenCode, choose the ZENTRA Manager provider and paste this key into the 'ZENTRA Manager API key' field.");
+            Add("api_help_legacy", "Se allow_legacy_key estiver ativo no providers.json, a chave 'local' também funciona, mas o token acima é o recomendado.", "If allow_legacy_key is enabled in providers.json, the 'local' key also works, but the token above is recommended.");
+            Add("api_copy_failed", "Não consegui copiar para a área de transferência.", "Could not copy to the clipboard.");
             Add("data_folder", "Pasta de dados:", "Data folder:");
             Add("browse", "Procurar…", "Browse…");
             Add("data_folder_help", "Guarda provedores, estado e logs. Atualizações do aplicativo nunca apagam essa pasta.", "Stores providers, state, and logs. Application updates never erase this folder.");
