@@ -168,6 +168,9 @@ namespace ZentraManager
             Add("api_help_opencode", "No OpenCode, escolha o provider ZENTRA Manager e cole esta chave no campo 'Chave de API do ZENTRA Manager'.", "In OpenCode, choose the ZENTRA Manager provider and paste this key into the 'ZENTRA Manager API key' field.");
             Add("api_help_legacy", "Se allow_legacy_key estiver ativo no providers.json, a chave 'local' também funciona, mas o token acima é o recomendado.", "If allow_legacy_key is enabled in providers.json, the 'local' key also works, but the token above is recommended.");
             Add("api_copy_failed", "Não consegui copiar para a área de transferência.", "Could not copy to the clipboard.");
+            Add("api_sync_opencode", "Atualizar lista de modelos no OpenCode", "Update model list in OpenCode");
+            Add("api_sync_ok", "Lista atualizada ({0} modelos). Reinicie o OpenCode para ver.", "List updated ({0} models). Restart OpenCode to see it.");
+            Add("api_sync_failed", "Não foi possível atualizar a lista do OpenCode: {0}", "Could not update the OpenCode list: {0}");
             Add("data_folder", "Pasta de dados:", "Data folder:");
             Add("browse", "Procurar…", "Browse…");
             Add("data_folder_help", "Guarda provedores, estado e logs. Atualizações do aplicativo nunca apagam essa pasta.", "Stores providers, state, and logs. Application updates never erase this folder.");
