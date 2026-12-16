@@ -9,7 +9,7 @@ ZENTRA_Manager_API\
 │  ├─ Program.cs              entrada, argumentos (--selftest, --check, --test-all, --apply-update)
 │  ├─ App.cs                  caminhos, settings.json, logs, sanitização
 │  ├─ Models.cs               provedor, configuração, resultado de teste
-│  ├─ I18n.cs                 dicionário PT/EN (182 chaves)
+│  ├─ I18n.cs                 dicionário PT/EN (218 chaves)
 │  ├─ Api.cs                  chamadas HTTP aos provedores, modelos, streaming
 │  ├─ Connection.cs           launcher local e custom_router.json
 │  ├─ Updates.cs              atualização por manifesto HTTPS + SHA-256
@@ -18,11 +18,12 @@ ZENTRA_Manager_API\
 │  ├─ ProviderForm.cs         cadastro/edição + catálogo de modelos
 │  ├─ SettingsForm.cs         configurações e diagnóstico
 │  ├─ ConnectionForm.cs       conexão com app de conversa
-│  ├─ SelfTests.cs            16 provas automáticas
+│  ├─ SelfTests.cs            33 provas automáticas
 │  └─ router\ZentraRouter.cs  launcher do roteador (--port/--config/--data-dir)
 ├─ runtime\router\            roteador PowerShell (fonte)
 ├─ app\                       saída do build (exe, assets, terms, router)
 ├─ docs\                      regras, chave XYZ, planejamento, ideias
+├─ tests\router-access.ps1    teste do porteiro do roteador (porta livre, dados temporários)
 └─ tests\artifacts\           provas visuais (não versionado)
 ```
 
@@ -32,7 +33,14 @@ ZENTRA_Manager_API\
 2. Ao salvar, valida a cadeia e grava de forma atômica (arquivo temporário + troca).
 3. O launcher do roteador recebe `--port`, `--config` e `--data-dir` e inicia `router.ps1`.
 4. O roteador lê a mesma configuração, tenta os provedores na ordem e faz fallback em 401/403/404/408/409/429/5xx/timeout.
-5. O app de conversa fala apenas com `http://127.0.0.1:8765/v1`.
+5. Antes de qualquer rota, o roteador aplica `Test-RouterAccess`: exige `Host: 127.0.0.1:<porta>`, recusa `Origin` e `Sec-Fetch-Site` com 403 e exige `Authorization: Bearer <token>`. Sem token, `/health`, `/` e `/status` devolvem só `ok`, `engine` e `porta`; com token válido, o detalhe completo (cadeia, cooldowns). A chave `local` só é aceita com `allow_legacy_key` ativo. Recusas respondem 401/403 com `{"ok":false,"erro":"<rótulo fixo>"}`; o log grava só rótulo e rota.
+6. O app de conversa fala apenas com `http://127.0.0.1:8765/v1`.
+
+## Guardião e watchdog
+
+- Com "Iniciar o roteador com o Windows" ligado, a tarefa agendada `ZENTRA Router` executa o guardião `state\router-task.ps1`, que recria o `router.ps1` oculto quando `/health` não responde 200.
+- Com "Manter na bandeja" ligado, o app consulta `/health` a cada 30 s e pede um novo start ao launcher se o roteador não responder em 2 s.
+- `tests\router-access.ps1` sobe o roteador em porta livre com pasta de dados temporária (nunca a 8765 nem os dados reais) e cobre Host, Origin, Sec-Fetch-Site, token, chave legada e log sem token. O `build.ps1 -Test` roda esse teste depois do autoteste.
 
 ## Onde cada coisa é decidida
 
@@ -43,6 +51,7 @@ ZENTRA_Manager_API\
 | Regras de fallback e cooldown | `runtime\router\router.ps1` |
 | Formato do `custom_router.json` | `src\Connection.cs` |
 | Atualização segura | `src\Updates.cs` |
+| Porteiro do roteador (Host/Origin/token) | `runtime\router\router-common.ps1` (`Test-RouterAccess`) |
 | O que é considerado pronto | `src\SelfTests.cs` |
 
 ## Como acrescentar um texto novo
@@ -66,7 +75,7 @@ ZENTRA_Manager_API\
 
 ## Depuração
 
-- `--selftest`: roda as 16 provas em pasta isolada e grava `selftest.txt`.
+- `--selftest`: roda as 33 provas em pasta isolada e grava `selftest.txt`.
 - `--check`: lê a configuração real, regrava e compara byte a byte (ida e volta exata).
 - `--test-all`: testa todos os provedores da cadeia e mostra provedor/HTTP/causa.
 

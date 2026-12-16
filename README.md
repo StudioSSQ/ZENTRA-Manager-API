@@ -52,6 +52,8 @@ O `providers.json` não é versionado. O app cria a configuração em `%LOCALAPP
 3. No OpenCode, escolha o provider **ZENTRA Manager** e cole a chave no campo indicado.
 4. (Opcional) Se `allow_legacy_key` estiver ativo no `providers.json`, a chave `local` também funciona.
 
+O roteador exige `Authorization: Bearer <token>` em todas as rotas (inclusive `/v1/models`, `/v1/chat/completions` e `/admin/reset`) e só aceita `Host: 127.0.0.1:<porta>`. Pedidos de navegador (com `Origin` ou `Sec-Fetch-Site`) são recusados com 403. Sem token, `GET /health`, `/` e `/status` devolvem apenas o mínimo (`ok`, `engine`, `porta`); o detalhe da cadeia exige o token.
+
 O token fica em `%LOCALAPPDATA%\ZENTRA Manager API\data\state\router-token.txt`. O app agora exibe e copia esse token na aba **API / Integração**; não é preciso abrir terminal nem editar arquivos.
 
 ## Privacidade

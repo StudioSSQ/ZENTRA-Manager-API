@@ -55,6 +55,10 @@ if ($Test) {
     $result = Join-Path $testHome 'selftest.txt'
     if (Test-Path $result) { Get-Content $result -Encoding UTF8 }
     if ($testExit -ne 0) { throw "Autoteste falhou com codigo $testExit" }
+    $accessScript = Join-Path $root 'tests\router-access.ps1'
+    if (-not (Test-Path $accessScript)) { throw "Teste de acesso ausente: $accessScript" }
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $accessScript
+    if ($LASTEXITCODE -ne 0) { throw "Teste de acesso ao roteador falhou com codigo $LASTEXITCODE" }
 }
 
 if ($Run) { Start-Process $out -WorkingDirectory $app }

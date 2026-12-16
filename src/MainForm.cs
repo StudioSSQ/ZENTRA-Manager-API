@@ -330,6 +330,8 @@ namespace ZentraManager
             {
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + cfg.Porta + "/health");
                 req.Proxy = null; req.Timeout = 2200; req.ReadWriteTimeout = 2200;
+                string token = AppPaths.ReadRouterToken();
+                if (!string.IsNullOrEmpty(token)) req.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
                 using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
                 using (StreamReader sr = new StreamReader(resp.GetResponseStream()))
                 {
@@ -374,6 +376,8 @@ namespace ZentraManager
             {
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + cfg.Porta + "/admin/reset");
                 req.Method = "POST"; req.ContentLength = 0; req.Timeout = 3000; req.Proxy = null;
+                string token = AppPaths.ReadRouterToken();
+                if (!string.IsNullOrEmpty(token)) req.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
                 using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse()) { }
                 Write("router", "cooldowns_cleared", I18n.T("cooldowns_cleared")); CheckHealth(false);
             }
