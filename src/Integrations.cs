@@ -54,18 +54,19 @@ namespace ZentraManager
         {
             string custom = Environment.GetEnvironmentVariable("ZENTRA_BACKUP_ROOT", EnvironmentVariableTarget.Process);
             if (!string.IsNullOrEmpty(custom)) return custom;
-            try
-            {
-                DirectoryInfo dir = new DirectoryInfo(AppPaths.BaseDir);
-                for (int i = 0; i < 5 && dir != null; i++)
-                {
-                    if (Directory.Exists(Path.Combine(dir.FullName, "00_SECRETARIA")))
-                        return Path.Combine(dir.FullName, "00_SECRETARIA", "Backups");
-                    dir = dir.Parent;
-                }
-            }
-            catch { }
-            return Path.Combine(AppPaths.Root, "backups");
+            return Path.Combine(AppPaths.Root, "backups", "integrations");
+        }
+
+        private static void ApplyLimit(Dictionary<string, object> entry, string key, Dictionary<string, ModelLimit> limits)
+        {
+            if (entry == null || limits == null || string.IsNullOrEmpty(key)) return;
+            ModelLimit ml;
+            if (!limits.TryGetValue(key, out ml) || ml == null) return;
+            if (ml.context <= 0 && ml.output <= 0) return;
+            Dictionary<string, object> lim = new Dictionary<string, object>();
+            if (ml.context > 0) lim["context"] = ml.context;
+            if (ml.output > 0) lim["output"] = ml.output;
+            entry["limit"] = lim;
         }
 
         private static string Cap(string value)
@@ -113,29 +114,47 @@ namespace ZentraManager
                 if (force)
                 {
                     options["baseURL"] = expectedBaseUrl;
-                    string routerToken = AppPaths.ReadRouterToken();
-                    options["apiKey"] = routerToken.Length > 0 ? routerToken : "local";
                 }
                 else
                 {
                     if (!options.ContainsKey("baseURL")) options["baseURL"] = expectedBaseUrl;
-                    if (!options.ContainsKey("apiKey")) options["apiKey"] = "local";
                 }
+                // apiKey sempre reflete o token atual do roteador (ou 'local' como fallback).
+                string routerToken = AppPaths.ReadRouterToken();
+                options["apiKey"] = routerToken.Length > 0 ? routerToken : "local";
+
+                Dictionary<string, ModelLimit> limits = null;
+                try { limits = LimitsStore.Load(); } catch { limits = new Dictionary<string, ModelLimit>(StringComparer.OrdinalIgnoreCase); }
+                if (limits == null) limits = new Dictionary<string, ModelLimit>(StringComparer.OrdinalIgnoreCase);
 
                 Dictionary<string, object> models = new Dictionary<string, object>();
                 Dictionary<string, object> auto = new Dictionary<string, object>();
                 auto["name"] = "Auto (roteador ZENTRA)";
+                ApplyLimit(auto, "auto", limits);
                 models["auto"] = auto;
                 foreach (Provider p in cfg.Cadeia)
                 {
                     if (p == null || string.IsNullOrWhiteSpace(p.Id)) continue;
                     Dictionary<string, object> entry = new Dictionary<string, object>();
                     entry["name"] = Cap(p.Id) + " (via ZENTRA)";
+                    ApplyLimit(entry, p.Id, limits);
+                    if (!entry.ContainsKey("limit") && !string.IsNullOrWhiteSpace(p.Model) && limits.ContainsKey(p.Model))
+                    {
+                        ModelLimit ml = limits[p.Model];
+                        if (ml != null && (ml.context > 0 || ml.output > 0))
+                        {
+                            Dictionary<string, object> lim = new Dictionary<string, object>();
+                            if (ml.context > 0) lim["context"] = ml.context;
+                            if (ml.output > 0) lim["output"] = ml.output;
+                            entry["limit"] = lim;
+                        }
+                    }
                     models[p.Id] = entry;
                 }
                 zentra["models"] = models;
 
                 plan.NewContent = new JavaScriptSerializer().Serialize(root) + "\r\n";
+                plan.PreviewText = plan.NewContent;
                 plan.HasErrors = false;
             }
             catch (Exception ex)
@@ -154,8 +173,8 @@ namespace ZentraManager
             {
                 if (File.Exists(configPath))
                 {
-                    string backupDir = Path.Combine(string.IsNullOrEmpty(backupRoot) ? AppPaths.Root : backupRoot,
-                        "opencode_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
+                    string baseRoot = string.IsNullOrEmpty(backupRoot) ? Path.Combine(AppPaths.Root, "backups", "integrations") : backupRoot;
+                    string backupDir = Path.Combine(baseRoot, "opencode", DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
                     Directory.CreateDirectory(backupDir);
                     File.Copy(configPath, Path.Combine(backupDir, "opencode.json"), true);
                     File.WriteAllText(Path.Combine(backupDir, "target.txt"), configPath, new UTF8Encoding(false));
@@ -174,14 +193,13 @@ namespace ZentraManager
         {
             try
             {
-                if (string.IsNullOrEmpty(backupRoot) || !Directory.Exists(backupRoot)) return;
+                string searchRoot = Path.Combine(string.IsNullOrEmpty(backupRoot) ? Path.Combine(AppPaths.Root, "backups", "integrations") : backupRoot, "opencode");
+                if (!Directory.Exists(searchRoot)) return;
                 // Find the most recent backup directory
                 string latest = null;
                 DateTime latestTime = DateTime.MinValue;
-                foreach (string dir in Directory.GetDirectories(backupRoot))
+                foreach (string dir in Directory.GetDirectories(searchRoot))
                 {
-                    string name = Path.GetFileName(dir);
-                    if (!name.StartsWith("opencode_", StringComparison.OrdinalIgnoreCase)) continue;
                     DirectoryInfo di = new DirectoryInfo(dir);
                     if (di.CreationTimeUtc > latestTime)
                     {
@@ -191,6 +209,125 @@ namespace ZentraManager
                 }
                 if (latest == null) return;
                 string backupFile = Path.Combine(latest, "opencode.json");
+                if (!File.Exists(backupFile)) return;
+                string targetFile = Path.Combine(latest, "target.txt");
+                if (!File.Exists(targetFile)) return;
+                string configPath = File.ReadAllText(targetFile, Encoding.UTF8).Trim();
+                if (string.IsNullOrEmpty(configPath)) return;
+                string content = File.ReadAllText(backupFile, Encoding.UTF8);
+                AppSettings.AtomicWrite(configPath, content);
+            }
+            catch { }
+        }
+    }
+
+    // Adapter para o Goose (arquivo custom_router.json do cliente).
+    public class GooseAdapter : IIntegrationAdapter
+    {
+        public string Id { get { return "goose"; } }
+        public string DisplayName { get { return "Goose"; } }
+
+        public bool IsDetected()
+        {
+            try
+            {
+                if (ChatBridge.GooseExists()) return true;
+                if (File.Exists(DefaultConfigPath())) return true;
+                string cfg = Path.Combine(ChatBridge.GooseConfigFolder(), "config.yaml");
+                if (File.Exists(cfg)) return true;
+                string dir = Path.GetDirectoryName(DefaultConfigPath());
+                return !string.IsNullOrEmpty(dir) && Directory.Exists(dir);
+            }
+            catch { return false; }
+        }
+
+        public static string DefaultConfigPath()
+        {
+            return ChatBridge.GooseProviderFile();
+        }
+
+        public static string DefaultBackupRoot()
+        {
+            string custom = Environment.GetEnvironmentVariable("ZENTRA_BACKUP_ROOT", EnvironmentVariableTarget.Process);
+            if (!string.IsNullOrEmpty(custom)) return custom;
+            return Path.Combine(AppPaths.Root, "backups", "integrations");
+        }
+
+        public IntegrationPlan BuildPlan(ConfigStore cfg, string configPath)
+        {
+            IntegrationPlan plan = new IntegrationPlan();
+            plan.Warnings = new List<string>();
+            try
+            {
+                if (cfg == null || cfg.Cadeia == null || cfg.Cadeia.Count == 0)
+                    throw new InvalidDataException("no providers configured");
+                if (!File.Exists(AppPaths.RouterExe)) throw new FileNotFoundException("router launcher not found");
+                string path = string.IsNullOrEmpty(configPath) ? DefaultConfigPath() : configPath;
+                plan.FilePath = path;
+                string json = ChatBridge.Gerar(cfg, AppPaths.RouterExe);
+                plan.NewContent = json;
+                string current = "";
+                if (File.Exists(path)) current = File.ReadAllText(path, Encoding.UTF8);
+                plan.PreviewText = plan.NewContent;
+                plan.HasErrors = false;
+            }
+            catch (Exception ex)
+            {
+                plan.HasErrors = true;
+                plan.ErrorMessage = Diagnostics.Sanitize(ex.GetType().Name + ": " + ex.Message);
+            }
+            return plan;
+        }
+
+        public void Apply(IntegrationPlan plan, string backupRoot)
+        {
+            if (plan == null || plan.HasErrors) return;
+            string configPath = plan.FilePath;
+            try
+            {
+                if (File.Exists(configPath))
+                {
+                    string baseRoot = string.IsNullOrEmpty(backupRoot) ? Path.Combine(AppPaths.Root, "backups", "integrations") : backupRoot;
+                    string backupDir = Path.Combine(baseRoot, "goose", DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
+                    Directory.CreateDirectory(backupDir);
+                    File.Copy(configPath, Path.Combine(backupDir, "custom_router.json"), true);
+                    File.WriteAllText(Path.Combine(backupDir, "target.txt"), configPath, new UTF8Encoding(false));
+                    plan.BackupPath = backupDir;
+                }
+                else
+                {
+                    string folder = Path.GetDirectoryName(configPath);
+                    if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+                }
+                AppSettings.AtomicWrite(configPath, plan.NewContent);
+            }
+            catch (Exception ex)
+            {
+                plan.HasErrors = true;
+                plan.ErrorMessage = Diagnostics.Sanitize(ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        public void Revert(string backupRoot)
+        {
+            try
+            {
+                string baseRoot = string.IsNullOrEmpty(backupRoot) ? Path.Combine(AppPaths.Root, "backups", "integrations") : backupRoot;
+                string searchRoot = Path.Combine(baseRoot, "goose");
+                if (!Directory.Exists(searchRoot)) return;
+                string latest = null;
+                DateTime latestTime = DateTime.MinValue;
+                foreach (string dir in Directory.GetDirectories(searchRoot))
+                {
+                    DirectoryInfo di = new DirectoryInfo(dir);
+                    if (di.CreationTimeUtc > latestTime)
+                    {
+                        latestTime = di.CreationTimeUtc;
+                        latest = dir;
+                    }
+                }
+                if (latest == null) return;
+                string backupFile = Path.Combine(latest, "custom_router.json");
                 if (!File.Exists(backupFile)) return;
                 string targetFile = Path.Combine(latest, "target.txt");
                 if (!File.Exists(targetFile)) return;
