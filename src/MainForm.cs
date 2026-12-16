@@ -81,12 +81,14 @@ namespace ZentraManager
             BuildSideButtons(body);
 
             Panel footer = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 0, 12, 4) }; root.Controls.Add(footer, 0, 2);
+            Panel activityHost = new Panel { Name = "panelActivity", Dock = DockStyle.Fill, Padding = new Padding(1), BackColor = Ui.Panel, Margin = new Padding(0) };
             activity = new TextBox
             {
                 Name = "txtActivity", Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
-                BackColor = Ui.Field, ForeColor = Ui.Ink, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.5F)
+                BackColor = Ui.Field, ForeColor = Ui.Ink, BorderStyle = BorderStyle.None, Font = new Font("Consolas", 8.5F)
             };
-            footer.Controls.Add(activity);
+            activityHost.Controls.Add(activity);
+            footer.Controls.Add(activityHost);
             FlowLayoutPanel actions = new FlowLayoutPanel
             {
                 Name = "panelActions", Dock = DockStyle.Bottom, Height = 36, FlowDirection = FlowDirection.LeftToRight,
@@ -112,10 +114,13 @@ namespace ZentraManager
         {
             grid = new DataGridView
             {
-                Name = "gridProviders", Dock = DockStyle.Fill, BackgroundColor = Ui.Panel, BorderStyle = BorderStyle.FixedSingle,
+                Name = "gridProviders", Dock = DockStyle.Fill, BackgroundColor = Ui.Panel, BorderStyle = BorderStyle.None,
                 AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false, ReadOnly = true,
                 RowHeadersVisible = false, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, GridColor = Ui.GridLine,
+                CellBorderStyle = DataGridViewCellBorderStyle.Single,
+                ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single,
+                RowHeadersBorderStyle = DataGridViewHeaderBorderStyle.None,
                 EnableHeadersVisualStyles = false, ColumnHeadersHeight = 32, RowTemplate = { Height = 30 }
             };
             grid.ColumnHeadersDefaultCellStyle.BackColor = Ui.GridHeader;
@@ -130,7 +135,9 @@ namespace ZentraManager
             AddColumn(I18n.T("col_server"), 170); AddColumn(I18n.T("col_key"), 100); AddColumn(I18n.T("col_status"), 105);
             grid.SelectionChanged += delegate { UpdateButtons(); };
             grid.CellDoubleClick += delegate(object s, DataGridViewCellEventArgs e) { if (e.RowIndex >= 0) EditProvider(); };
-            body.Controls.Add(grid, 0, 0); tips.SetToolTip(grid, I18n.T("tip_grid"));
+            Panel gridHost = new Panel { Name = "panelGrid", Dock = DockStyle.Fill, Padding = new Padding(1), BackColor = Ui.Panel, Margin = new Padding(0) };
+            gridHost.Controls.Add(grid);
+            body.Controls.Add(gridHost, 0, 0); tips.SetToolTip(grid, I18n.T("tip_grid"));
         }
 
         private void AddColumn(string title, int width)

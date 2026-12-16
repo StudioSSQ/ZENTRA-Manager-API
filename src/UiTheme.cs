@@ -169,8 +169,12 @@ namespace ZentraManager
 
         private static void StyleGrid(DataGridView grid)
         {
+            grid.BorderStyle = BorderStyle.None;
             grid.BackgroundColor = Panel;
             grid.GridColor = GridLine;
+            grid.CellBorderStyle = DataGridViewCellBorderStyle.Single;
+            grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
+            grid.RowHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             grid.EnableHeadersVisualStyles = false;
             grid.ColumnHeadersDefaultCellStyle.BackColor = GridHeader;
             grid.ColumnHeadersDefaultCellStyle.ForeColor = Muted;
@@ -206,6 +210,13 @@ namespace ZentraManager
         {
             DrawMode = TabDrawMode.OwnerDrawFixed;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            // Suprime a borda nativa (clara) do TabControl; a borda escura e desenhada em OnPaint.
+            if (m.Msg == 0x0085) { m.Result = IntPtr.Zero; return; }
+            base.WndProc(ref m);
         }
 
         protected override void OnPaint(PaintEventArgs e)
