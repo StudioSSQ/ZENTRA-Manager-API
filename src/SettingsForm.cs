@@ -21,6 +21,9 @@ namespace ZentraManager
         private readonly CheckBox chkTaskbar = new CheckBox();
         private readonly CheckBox chkLogs = new CheckBox();
         private readonly CheckBox chkUpdates = new CheckBox();
+        private readonly CheckBox chkCloseRouter = new CheckBox();
+        private readonly CheckBox chkTray = new CheckBox();
+        private readonly CheckBox chkStartup = new CheckBox();
         private readonly Label lblUpdate = new Label();
         private readonly Button btnCheck = Ui.Button(I18n.T("check_now"), false, 150);
         private readonly TextBox txtApiUrl = Ui.TextBox(false);
@@ -96,6 +99,12 @@ namespace ZentraManager
                 using (TermosForm termsForm = new TermosForm(true)) termsForm.ShowDialog(this);
                 cboLanguage.SelectedIndex = (int)AppSettings.Current.Language;
             };
+            chkCloseRouter.Name = "chkCloseRouterOnExit"; chkCloseRouter.Text = I18n.T("close_router_on_exit"); chkCloseRouter.AutoSize = true;
+            chkCloseRouter.Checked = AppSettings.Current.CloseRouterOnExit; table.Controls.Add(chkCloseRouter, 1, 7);
+            chkTray.Name = "chkKeepInTray"; chkTray.Text = I18n.T("keep_in_tray"); chkTray.AutoSize = true;
+            chkTray.Checked = AppSettings.Current.KeepInTray; table.Controls.Add(chkTray, 1, 8);
+            chkStartup.Name = "chkStartWithWindows"; chkStartup.Text = I18n.T("start_with_windows"); chkStartup.AutoSize = true;
+            chkStartup.Checked = AppSettings.Current.StartWithWindows; table.Controls.Add(chkStartup, 1, 9);
             return page;
         }
 
@@ -255,7 +264,7 @@ namespace ZentraManager
 
         private static TableLayoutPanel BaseTable(Control parent)
         {
-            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, RowCount = 8 };
+            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, RowCount = 10 };
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130)); table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             parent.Controls.Add(table); return table;
         }
@@ -276,6 +285,7 @@ namespace ZentraManager
             string oldData = AppPaths.DataFolder;
             bool oldTaskbar = AppSettings.Current.TaskbarShortcut;
             bool oldDesktop = AppSettings.Current.DesktopShortcut;
+            bool oldStartup = AppSettings.Current.StartWithWindows;
             string newData = txtData.Text.Trim();
             try
             {
@@ -287,6 +297,9 @@ namespace ZentraManager
                 AppSettings.Current.AutoUpdate = chkUpdates.Checked;
                 AppSettings.Current.DesktopShortcut = chkDesktop.Checked;
                 AppSettings.Current.TaskbarShortcut = chkTaskbar.Checked;
+                AppSettings.Current.CloseRouterOnExit = chkCloseRouter.Checked;
+                AppSettings.Current.KeepInTray = chkTray.Checked;
+                AppSettings.Current.StartWithWindows = chkStartup.Checked;
                 AppSettings.Current.DataFolder = newData;
                 AppSettings.Current.Save();
                 if (!string.Equals(oldData, newData, StringComparison.OrdinalIgnoreCase))
@@ -296,8 +309,10 @@ namespace ZentraManager
                 }
                 if (chkDesktop.Checked != oldDesktop) ShortcutManager.ApplyDesktop(chkDesktop.Checked);
                 if (chkTaskbar.Checked != oldTaskbar) ShortcutManager.ApplyTaskbar(chkTaskbar.Checked);
+                if (chkStartup.Checked) RouterAutomation.Apply(true, cfg.Porta);
+                else if (oldStartup) RouterAutomation.Apply(false, cfg.Porta);
                 AppSettings.Current.Save();
-                Diagnostics.Record("settings", "saved", "language=" + AppSettings.Current.Language + "; logs=" + AppSettings.Current.LogsEnabled + "; auto_update=" + AppSettings.Current.AutoUpdate);
+                Diagnostics.Record("settings", "saved", "language=" + AppSettings.Current.Language + "; logs=" + AppSettings.Current.LogsEnabled + "; auto_update=" + AppSettings.Current.AutoUpdate + "; close_router=" + AppSettings.Current.CloseRouterOnExit + "; tray=" + AppSettings.Current.KeepInTray + "; startup=" + AppSettings.Current.StartWithWindows);
                 DialogResult = DialogResult.OK; Close();
             }
             catch (Exception ex)

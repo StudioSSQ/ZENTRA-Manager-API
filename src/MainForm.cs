@@ -24,6 +24,8 @@ namespace ZentraManager
         private bool dirty;
         private bool building;
         private bool autoUpdateStarted;
+        private NotifyIcon tray;
+        private bool exitRequested;
 
         public MainForm()
         {
@@ -31,7 +33,8 @@ namespace ZentraManager
             Font = new Font("Segoe UI", 9F);
             BuildInterface();
             SynchronizeConnection(false);
-            Shown += delegate { StartAutoUpdate(); };
+            if (AppSettings.Current.StartWithWindows) RouterAutomation.Apply(true, cfg.Porta);
+            Shown += delegate { StartAutoUpdate(); EnsureRouterStarted(); };
         }
 
         private void BuildInterface()
@@ -376,6 +379,81 @@ namespace ZentraManager
             Write("router", r.Ok ? "stopped" : "stop_error", r.Ok ? I18n.T("router_stopped") : I18n.T("stop_failed", r.Message)); CheckHealth(false);
         }
 
+        // Ao abrir o app, o roteador sobe sozinho se nao estiver no ar.
+        private void EnsureRouterStarted()
+        {
+            if (cfg == null || cfg.Cadeia == null || cfg.Cadeia.Count == 0) return;
+            if (ChatBridge.Healthy(cfg.Porta, 800)) { CheckHealth(false); return; }
+            lblStatus.Text = I18n.T("router_starting");
+            Thread thread = new Thread(delegate()
+            {
+                BridgeResult r = ChatBridge.RouterCommand("start", cfg.Porta);
+                try
+                {
+                    BeginInvoke(new Action(delegate()
+                    {
+                        Write("router", r.Ok ? "auto_started" : "auto_start_error", r.Ok ? I18n.T("router_started", cfg.Porta) : I18n.T("router_auto_failed", r.Message));
+                        CheckHealth(false);
+                    }));
+                }
+                catch { }
+            });
+            thread.IsBackground = true; thread.Start();
+        }
+
+        private void ShowTray()
+        {
+            if (tray == null)
+            {
+                ContextMenuStrip menu = new ContextMenuStrip();
+                ToolStripMenuItem open = new ToolStripMenuItem(I18n.T("tray_open"));
+                open.Click += delegate { RestoreFromTray(); };
+                ToolStripMenuItem stop = new ToolStripMenuItem(I18n.T("tray_stop_router"));
+                stop.Click += delegate { StopRouterFromTray(); };
+                ToolStripMenuItem exit = new ToolStripMenuItem(I18n.T("tray_exit"));
+                exit.Click += delegate { ExitFromTray(); };
+                menu.Items.Add(open); menu.Items.Add(stop); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(exit);
+                tray = new NotifyIcon();
+                tray.Text = AppInfo.Nome;
+                try { tray.Icon = File.Exists(AppPaths.IconFile) ? new Icon(AppPaths.IconFile) : SystemIcons.Application; }
+                catch { tray.Icon = SystemIcons.Application; }
+                tray.ContextMenuStrip = menu;
+                tray.DoubleClick += delegate { RestoreFromTray(); };
+            }
+            tray.Visible = true;
+        }
+
+        private void RestoreFromTray()
+        {
+            if (tray != null) tray.Visible = false;
+            Show();
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+        }
+
+        private void StopRouterFromTray()
+        {
+            BridgeResult r = ChatBridge.RouterCommand("stop", cfg.Porta);
+            Write("router", r.Ok ? "stopped" : "stop_error", r.Ok ? I18n.T("router_stopped") : I18n.T("stop_failed", r.Message));
+            CheckHealth(false);
+        }
+
+        private void ExitFromTray()
+        {
+            exitRequested = true;
+            try { ChatBridge.RouterCommand("stop", cfg.Porta); } catch { }
+            Close();
+        }
+
+        private void DisposeTray()
+        {
+            if (tray != null)
+            {
+                try { tray.Visible = false; tray.Dispose(); } catch { }
+                tray = null;
+            }
+        }
+
         private void SynchronizeConnection(bool force)
         {
             if (ChatBridge.GooseExists() && cfg.Cadeia.Count > 0)
@@ -435,12 +513,34 @@ namespace ZentraManager
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            if (dirty && e.CloseReason == CloseReason.UserClosing)
+            bool userClose = e.CloseReason == CloseReason.UserClosing && !exitRequested;
+            if (dirty && userClose)
             {
                 if (MessageBox.Show(this, I18n.T("close_unsaved"), AppInfo.Nome, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 { e.Cancel = true; return; }
             }
+            // Opt-in: so minimiza para a bandeja se o usuario marcou a opcao.
+            if (userClose && AppSettings.Current.KeepInTray)
+            {
+                e.Cancel = true;
+                Hide();
+                ShowTray();
+                Diagnostics.Record("application", "minimized_to_tray", "user closed window with tray option on");
+                return;
+            }
+            // Default OFF: o roteador tem vida propria e continua no ar depois que o app fecha.
+            if (AppSettings.Current.CloseRouterOnExit)
+            {
+                try { ChatBridge.RouterCommand("stop", cfg.Porta); } catch { }
+            }
+            DisposeTray();
             Diagnostics.Record("application", "closing", "normal"); base.OnFormClosing(e);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            DisposeTray();
+            base.OnFormClosed(e);
         }
     }
 }

@@ -288,14 +288,17 @@ internal static class ZentraRouter
         }
     }
 
-    private static bool StartRouter(int watchPid)
+    private static bool StartRouter(int watchPid, bool standalone)
     {
         string script = Path.Combine(Dir, "router.ps1");
         if (!File.Exists(script)) { Log("ERRO router.ps1 ausente em " + Dir); return false; }
 
         string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         string ps = Path.Combine(windows, @"System32\WindowsPowerShell\v1.0\powershell.exe");
-        int ociosidade = (watchPid > 0) ? 0 : 60;
+        // standalone (modo start, chamado pelo app): sem dono e sem tempo ocioso,
+        // o roteador continua no ar mesmo depois que o app fecha.
+        // auth (chamado pelo Goose): continua morrendo junto com o dono ou apos 60 min ociosos.
+        int ociosidade = standalone ? 0 : ((watchPid > 0) ? 0 : 60);
 
         string logging = LogsEnabled ? " -EnableLogging" : "";
         string cmd = string.Format(
@@ -468,9 +471,10 @@ internal static class ZentraRouter
             return 0;
         }
 
-        int dono = FindOwnerPid();
-        Log(string.Format("AUTH dono={0} roteador=fora-do-ar", dono));
-        StartRouter(dono);
+        bool standalone = (modo == "start");
+        int dono = standalone ? 0 : FindOwnerPid();
+        Log(string.Format("{0} dono={1} standalone={2} roteador=fora-do-ar", modo.ToUpperInvariant(), dono, standalone));
+        StartRouter(dono, standalone);
 
         for (int i = 0; i < 60; i++)
         {
