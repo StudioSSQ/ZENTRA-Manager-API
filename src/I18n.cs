@@ -68,7 +68,19 @@ namespace ZentraManager
             Add("tip_connect", "Configura o cliente compatível detectado ou fornece os dados para qualquer aplicativo com API OpenAI.", "Configures a detected compatible client or provides details for any OpenAI API application.");
             Add("tip_stop", "Encerra o roteador. A próxima conexão o inicia novamente com a configuração salva. Para parar sem abrir o app, use \"ZENTRA - Parar tudo.bat\" na área de trabalho.", "Stops the router. The next connection starts it again with the saved configuration. To stop without opening the app, use \"ZENTRA - Parar tudo.bat\" on the desktop.");
             Add("tip_settings", "Idioma, pasta de dados, atalhos, logs opcionais, atualizações e dados de conexão da API.", "Language, data folder, shortcuts, optional logs, updates, and API connection details.");
+            Add("tip_copy_url", "Copia o endereço local que os clientes usam (http://127.0.0.1:8765/v1).", "Copies the local address that clients use (http://127.0.0.1:8765/v1).");
+            Add("tip_copy_key", "Copia o token do roteador. Cole no campo de chave de API do cliente.", "Copies the router token. Paste it into the client's API key field.");
+            Add("tip_rotate_key", "Gera uma nova chave do roteador e invalida a antiga. A chave antiga é guardada em backup.", "Generates a new router key and invalidates the old one. The old key is kept in a backup.");
+            Add("tip_sync_models", "Sincroniza no cliente a lista de provedores da cadeia atual.", "Syncs the current chain's provider list to the client.");
             Add("tip_export", "Cria um relatório filtrado para você revisar e enviar. Nada é transmitido automaticamente.", "Creates a filtered report for you to review and send. Nothing is transmitted automatically.");
+            Add("tip_browse_data", "Escolhe outra pasta para dados, logs e estado.", "Choose another folder for data, logs, and state.");
+            Add("tip_open_data_folder", "Abre o Explorer na pasta de dados do app.", "Opens Explorer in the app's data folder.");
+            Add("tip_view_terms", "Mostra o texto dos termos e da licença GPLv3.", "Shows the terms and GPLv3 license text.");
+            Add("tip_settings_save", "Aplica e fecha.", "Applies and closes.");
+            Add("tip_connect_auto", "Aplica a configuração no cliente detectado. Se não for detectado, use 'Copiar dados de conexão'.", "Applies the configuration to the detected client. If not detected, use 'Copy connection details'.");
+            Add("tip_start_router", "Sobe o roteador local (porta configurada).", "Starts the local router (configured port).");
+            Add("tip_copy_connection", "Copia URL, modelo e chave para configurar manualmente qualquer cliente compatível com OpenAI.", "Copies URL, model, and key to manually configure any OpenAI-compatible client.");
+            Add("tip_agree_terms", "Aceita os termos e libera o uso do app. A recusa fecha o app.", "Accepts the terms and unlocks the app. Refusing closes the app.");
 
             Add("router_online", "roteador rodando (porta {0})", "router running (port {0})");
             Add("router_offline", "roteador parado — clique em Conectar", "router stopped — click Connect");
@@ -172,10 +184,14 @@ namespace ZentraManager
             Add("api_key_label", "Chave de API (token do roteador):", "API key (router token):");
             Add("api_show_key", "Mostrar chave", "Show key");
             Add("api_copy_key", "Copiar chave", "Copy key");
+            Add("api_rotate_key", "Gerar nova chave", "Generate new key");
             Add("api_token_missing", "(token não encontrado — inicie o roteador primeiro)", "(token not found — start the router first)");
             Add("api_help_opencode", "No aplicativo de conversa, escolha o provedor ZENTRA Manager e cole esta chave no campo 'Chave de API do ZENTRA Manager'.", "In the chat application, choose the ZENTRA Manager provider and paste this key into the 'ZENTRA Manager API key' field.");
             Add("api_help_legacy", "Se allow_legacy_key estiver ativo no providers.json, a chave 'local' também funciona, mas o token acima é o recomendado.", "If allow_legacy_key is enabled in providers.json, the 'local' key also works, but the token above is recommended.");
             Add("api_copy_failed", "Não consegui copiar para a área de transferência.", "Could not copy to the clipboard.");
+            Add("api_rotate_confirm", "Isso vai gerar uma nova chave e invalidar a antiga. Seus clientes (OpenCode, Goose, Cline, etc.) vão precisar da nova chave para continuar funcionando. A chave antiga será guardada em backup. Continuar?", "This will generate a new key and invalidate the old one. Your clients (OpenCode, Goose, Cline, etc.) will need the new key to keep working. The old key will be kept in a backup. Continue?");
+            Add("api_rotate_success", "Nova chave gerada. Os clientes vão precisar da nova chave. Atualize o campo de API key nos clientes que você usa (OpenCode, Goose, Cline, etc.).", "New key generated. Clients will need the new key. Update the API key field in the clients you use (OpenCode, Goose, Cline, etc.).");
+            Add("api_rotate_router_fail", "Falha ao reiniciar o roteador. A chave antiga está em backup em {0}. Use 'Reparar conexão' para tentar de novo.", "Failed to restart the router. The old key is backed up at {0}. Use 'Repair connection' to try again.");
             Add("api_sync_opencode", "Atualizar lista de modelos no aplicativo de conversa", "Update model list in chat application");
             Add("api_sync_ok", "Lista atualizada ({0} modelos). Reinicie o aplicativo de conversa para ver.", "List updated ({0} models). Restart the chat application to see it.");
             Add("api_sync_failed", "Não foi possível atualizar a lista do aplicativo de conversa: {0}", "Could not update the chat application list: {0}");
@@ -309,6 +325,7 @@ namespace ZentraManager
             Add("theme_contrast_warning_accent", "Contraste {0}:1 entre o texto e o destaque (o recomendado é 4,5:1 ou mais).", "Contrast {0}:1 between text and accent (4.5:1 or more is recommended).");
             Add("theme_contrast_title", "Contraste baixo", "Low contrast");
             Add("theme_contrast_save_confirm", "O contraste das cores personalizadas está em {0}:1, abaixo de 4,5:1. Deseja continuar?", "The custom color contrast is {0}:1, below 4.5:1. Do you want to continue?");
+            Add("show_tooltips", "Mostrar dicas ao passar o mouse", "Show hover tips");
         }
 
         private static void Add(string key, string pt, string en)

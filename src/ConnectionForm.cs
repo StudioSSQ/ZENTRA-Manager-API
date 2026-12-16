@@ -10,6 +10,7 @@ namespace ZentraManager
         private readonly ConfigStore cfg;
         private readonly Label status = new Label();
         private readonly TextBox details = new TextBox();
+        private readonly ToolTip tips = Ui.Tips();
 
         public ConnectionForm(ConfigStore config)
         {
@@ -29,6 +30,7 @@ namespace ZentraManager
                 GroupBox auto = new ThemedGroupBox { Text = I18n.T("goose_auto"), Dock = DockStyle.Top, Height = 82, Padding = new Padding(12) };
                 Button connect = Ui.Button(I18n.T("connect_selected"), true, 210); connect.Name = "btnConnectAuto";
                 connect.Location = new Point(12, 28); auto.Controls.Add(connect); root.Controls.Add(auto, 0, row);
+                tips.SetToolTip(connect, I18n.T("tip_connect_auto"));
                 row++;
                 connect.Click += delegate
                 {
@@ -51,7 +53,9 @@ namespace ZentraManager
             root.Controls.Add(generic, 0, row);
             row++;
             Button start = Ui.Button(I18n.T("start_router"), false, 150); start.Name = "btnStartRouter"; start.Location = new Point(12, 28); generic.Controls.Add(start);
+            tips.SetToolTip(start, I18n.T("tip_start_router"));
             Button copy = Ui.Button(I18n.T("copy_details"), false, 195); copy.Name = "btnCopyConnection"; copy.Location = new Point(175, 28); generic.Controls.Add(copy);
+            tips.SetToolTip(copy, I18n.T("tip_copy_connection"));
             details.Name = "txtConnectionDetails"; details.Multiline = true; details.ReadOnly = true; details.ScrollBars = ScrollBars.Vertical;
             details.Dock = DockStyle.Fill; details.Font = new Font("Consolas", 9F); details.Text = I18n.T("openai_details", cfg.Porta).Replace("\r\n", "\n").Replace("\n", "\r\n");
             root.Controls.Add(details, 0, row);

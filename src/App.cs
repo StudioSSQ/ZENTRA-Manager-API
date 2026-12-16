@@ -19,15 +19,15 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("ZENTRA Manager API")]
 [assembly: AssemblyCompany("Studio SSQ")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Studio SSQ - GPLv3")]
-[assembly: AssemblyVersion("1.0.0.5")]
-[assembly: AssemblyFileVersion("1.0.0.5")]
+[assembly: AssemblyVersion("1.0.0.6")]
+[assembly: AssemblyFileVersion("1.0.0.6")]
 
 namespace ZentraManager
 {
     public static class AppInfo
     {
         public const string Nome = "ZENTRA Manager API";
-        public const string Versao = "1.0.0.5";
+        public const string Versao = "1.0.0.6";
         public const string TermosVersao = "2026-12-15";
         public const string Autor = "Studio SSQ";
         public const string Identificador = "ZENTRA API";
@@ -123,6 +123,7 @@ namespace ZentraManager
         public string ThemeCustomBackground = "#1E1E1E";
         public string ThemeCustomText = "#E6E6E6";
         public string ThemeCustomAccent = "#2563EB";
+        public bool ShowTooltips = true; // dicas ao passar o mouse, ativado de fabrica
 
         public static AppSettings Load()
         {
@@ -158,6 +159,7 @@ namespace ZentraManager
                         if (d.ContainsKey("theme_custom_background") && !string.IsNullOrWhiteSpace(Convert.ToString(d["theme_custom_background"]))) s.ThemeCustomBackground = Convert.ToString(d["theme_custom_background"]);
                         if (d.ContainsKey("theme_custom_text") && !string.IsNullOrWhiteSpace(Convert.ToString(d["theme_custom_text"]))) s.ThemeCustomText = Convert.ToString(d["theme_custom_text"]);
                         if (d.ContainsKey("theme_custom_accent") && !string.IsNullOrWhiteSpace(Convert.ToString(d["theme_custom_accent"]))) s.ThemeCustomAccent = Convert.ToString(d["theme_custom_accent"]);
+                        if (d.ContainsKey("show_tooltips")) s.ShowTooltips = Bool(d["show_tooltips"]);
                     }
                 }
             }
@@ -197,6 +199,7 @@ namespace ZentraManager
             d["theme_custom_background"] = string.IsNullOrWhiteSpace(ThemeCustomBackground) ? "#1E1E1E" : ThemeCustomBackground;
             d["theme_custom_text"] = string.IsNullOrWhiteSpace(ThemeCustomText) ? "#E6E6E6" : ThemeCustomText;
             d["theme_custom_accent"] = string.IsNullOrWhiteSpace(ThemeCustomAccent) ? "#2563EB" : ThemeCustomAccent;
+            d["show_tooltips"] = ShowTooltips;
             string json = new JavaScriptSerializer().Serialize(d);
             AtomicWrite(AppPaths.SettingsFile, json);
         }
@@ -594,6 +597,7 @@ namespace ZentraManager
         public static ToolTip Tips()
         {
             ToolTip tip = new ToolTip();
+            tip.Active = AppSettings.Current == null || AppSettings.Current.ShowTooltips;
             tip.AutoPopDelay = 20000;
             tip.InitialDelay = 350;
             tip.ReshowDelay = 100;

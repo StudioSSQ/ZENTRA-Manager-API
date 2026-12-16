@@ -2,6 +2,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -25,6 +26,7 @@ namespace ZentraManager
         private readonly CheckBox chkCloseRouter = new ThemedCheckBox();
         private readonly CheckBox chkTray = new ThemedCheckBox();
         private readonly CheckBox chkStartup = new ThemedCheckBox();
+        private readonly CheckBox chkShowTooltips = new ThemedCheckBox();
         private readonly Label lblUpdate = new Label();
         private readonly Button btnCheck = Ui.Button(I18n.T("check_now"), false, 150);
         private readonly TextBox txtApiUrl = Ui.TextBox(false);
@@ -32,6 +34,8 @@ namespace ZentraManager
         private readonly CheckBox chkShowToken = new ThemedCheckBox();
         private readonly Button btnCopyUrl = Ui.Button(I18n.T("api_copy_url"), false, 130);
         private readonly Button btnCopyToken = Ui.Button(I18n.T("api_copy_key"), false, 130);
+        private readonly Button btnRotateKey = Ui.Button(I18n.T("api_rotate_key"), false, 150);
+        private readonly ToolTip tips = Ui.Tips();
         private readonly Label lblTokenStatus = new Label();
         private string apiToken = "";
         private bool checking;
@@ -68,6 +72,7 @@ namespace ZentraManager
             FlowLayoutPanel buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
             root.Controls.Add(buttons, 0, 1);
             Button save = Ui.Button(I18n.T("save"), true, 110); save.Name = "btnSettingsSave"; buttons.Controls.Add(save);
+            tips.SetToolTip(save, I18n.T("tip_settings_save"));
             Button cancel = Ui.Button(I18n.T("cancel"), false, 110); cancel.DialogResult = DialogResult.Cancel; buttons.Controls.Add(cancel);
             AcceptButton = save; CancelButton = cancel;
             save.Click += delegate { SaveSettings(); };
@@ -177,7 +182,9 @@ namespace ZentraManager
             txtData.Name = "txtDataFolder"; txtData.Text = AppPaths.DataFolder; txtData.Dock = DockStyle.Fill; data.Controls.Add(txtData);
             FlowLayoutPanel dataButtons = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, Margin = new Padding(0) };
             Button browse = Ui.Button(I18n.T("browse"), false, 95); browse.Name = "btnBrowseData"; browse.Margin = new Padding(6, 2, 0, 0); dataButtons.Controls.Add(browse);
+            tips.SetToolTip(browse, I18n.T("tip_browse_data"));
             Button openFolder = Ui.Button(I18n.T("open_folder"), false, 150); openFolder.Name = "btnOpenDataFolderField"; openFolder.Margin = new Padding(6, 2, 0, 0); dataButtons.Controls.Add(openFolder);
+            tips.SetToolTip(openFolder, I18n.T("tip_open_data_folder"));
             data.Controls.Add(dataButtons);
             table.Controls.Add(data, 1, 2); AddWrapped(table, 3, I18n.T("data_folder_help"));
             openFolder.Click += delegate
@@ -198,6 +205,7 @@ namespace ZentraManager
             chkTaskbar.Name = "chkSettingsTaskbar"; chkTaskbar.Text = I18n.T("pin_taskbar"); chkTaskbar.AutoSize = true;
             chkTaskbar.Checked = AppSettings.Current.TaskbarShortcut; table.Controls.Add(chkTaskbar, 1, 5);
             Button terms = Ui.Button(I18n.T("view_terms"), false, 190); terms.Name = "btnViewTerms"; table.Controls.Add(terms, 1, 6);
+            tips.SetToolTip(terms, I18n.T("tip_view_terms"));
             terms.Click += delegate
             {
                 using (TermosForm termsForm = new TermosForm(true)) termsForm.ShowDialog(this);
@@ -209,6 +217,8 @@ namespace ZentraManager
             chkTray.Checked = AppSettings.Current.KeepInTray; table.Controls.Add(chkTray, 1, 8);
             chkStartup.Name = "chkStartWithWindows"; chkStartup.Text = I18n.T("start_with_windows"); chkStartup.AutoSize = true;
             chkStartup.Checked = AppSettings.Current.StartWithWindows; table.Controls.Add(chkStartup, 1, 9);
+            chkShowTooltips.Name = "chkShowTooltips"; chkShowTooltips.Text = I18n.T("show_tooltips"); chkShowTooltips.AutoSize = true;
+            chkShowTooltips.Checked = AppSettings.Current.ShowTooltips; table.Controls.Add(chkShowTooltips, 1, 10);
             return page;
         }
 
@@ -271,6 +281,7 @@ namespace ZentraManager
             txtApiUrl.Name = "txtApiEndpoint"; txtApiUrl.ReadOnly = true; txtApiUrl.Text = baseUrl; txtApiUrl.Dock = DockStyle.Fill;
             btnCopyUrl.Name = "btnCopyApiUrl"; btnCopyUrl.Dock = DockStyle.Right; btnCopyUrl.Margin = new Padding(0);
             btnCopyUrl.Click += delegate { CopyText(baseUrl); };
+            tips.SetToolTip(btnCopyUrl, I18n.T("tip_copy_url"));
             urlPanel.Controls.Add(txtApiUrl);
             urlPanel.Controls.Add(btnCopyUrl);
             table.Controls.Add(urlPanel, 0, 1);
@@ -282,7 +293,12 @@ namespace ZentraManager
             txtApiToken.PasswordChar = '•';
             btnCopyToken.Name = "btnCopyApiToken"; btnCopyToken.Dock = DockStyle.Right; btnCopyToken.Margin = new Padding(0);
             btnCopyToken.Click += delegate { if (apiToken.Length > 0) CopyText(apiToken); };
+            tips.SetToolTip(btnCopyToken, I18n.T("tip_copy_key"));
+            btnRotateKey.Name = "btnRotateApiToken"; btnRotateKey.Dock = DockStyle.Right; btnRotateKey.Margin = new Padding(0, 0, 6, 0);
+            btnRotateKey.Click += delegate { RotateKey(); };
+            tips.SetToolTip(btnRotateKey, I18n.T("tip_rotate_key"));
             tokenPanel.Controls.Add(txtApiToken);
+            tokenPanel.Controls.Add(btnRotateKey);
             tokenPanel.Controls.Add(btnCopyToken);
             table.Controls.Add(tokenPanel, 0, 3);
 
@@ -304,7 +320,9 @@ namespace ZentraManager
             Button sync = Ui.Button(I18n.T("api_sync_opencode"), false, 310); sync.Name = "btnSyncOpencode"; actions.Controls.Add(sync);
             Button connect = Ui.Button(I18n.T("connect"), false, 248); connect.Name = "btnConnectChat"; actions.Controls.Add(connect);
             sync.Click += delegate { SyncOpenCode(); };
+            tips.SetToolTip(sync, I18n.T("tip_sync_models"));
             connect.Click += delegate { if (connectAction != null) connectAction(); };
+            tips.SetToolTip(connect, I18n.T("tip_connect"));
 
             RefreshToken();
             return page;
@@ -329,6 +347,79 @@ namespace ZentraManager
             }
             Diagnostics.Record("settings", "opencode_sync_ok", "models=" + r.Count + "; backup=" + (r.BackupPath.Length > 0 ? "created" : "none"));
             UiMessageBox.Show(this, I18n.T("api_sync_ok", r.Count), I18n.T("settings_api"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void RotateKey()
+        {
+            if (UiMessageBox.Show(this, I18n.T("api_rotate_confirm"), I18n.T("settings_api"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            btnRotateKey.Enabled = false;
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                string oldToken = AppPaths.ReadRouterToken();
+                bool hadToken = oldToken.Length > 0;
+
+                string backupPath = "";
+                bool backupCreated = false;
+                if (hadToken)
+                {
+                    try
+                    {
+                        string backupDir = Path.Combine(Path.GetDirectoryName(AppPaths.BaseDir), "00_SECRETARIA", "Backups");
+                        Directory.CreateDirectory(backupDir);
+                        string timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                        backupPath = Path.Combine(backupDir, "router-token-" + timestamp + ".txt");
+                        File.WriteAllText(backupPath, oldToken, new UTF8Encoding(false));
+                        backupCreated = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        Diagnostics.Record("settings", "key_rotation_backup_error", ex.GetType().Name + ": " + ex.Message);
+                    }
+                }
+
+                try { ConnectionProbe.StopRouterPids(cfg.Porta, AppPaths.DataFolder); }
+                catch (Exception ex) { Diagnostics.Record("settings", "key_rotation_stop_error", ex.GetType().Name + ": " + ex.Message); }
+
+                for (int i = 0; i < 30; i++)
+                {
+                    if (ConnectionProbe.RouterPids(cfg.Porta, AppPaths.DataFolder).Length == 0 && !ConnectionProbe.IsPortListening(cfg.Porta)) break;
+                    System.Threading.Thread.Sleep(150);
+                }
+
+                try { if (File.Exists(AppPaths.RouterTokenFile)) File.Delete(AppPaths.RouterTokenFile); }
+                catch (Exception ex) { Diagnostics.Record("settings", "key_rotation_delete_error", ex.GetType().Name + ": " + ex.Message); }
+
+                BridgeResult r = ChatBridge.RouterCommand("start", cfg.Porta);
+                if (!r.Ok)
+                {
+                    string pathToShow = backupCreated ? backupPath : AppPaths.RouterTokenFile;
+                    UiMessageBox.Show(this, I18n.T("api_rotate_router_fail", pathToShow), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Diagnostics.Record("settings", "key_rotation_failed", r.Message);
+                    return;
+                }
+
+                RefreshToken();
+
+                UiMessageBox.Show(this, I18n.T("api_rotate_success"), I18n.T("settings_api"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                if (AppSettings.Current != null && AppSettings.Current.LogsEnabled)
+                {
+                    try
+                    {
+                        AppPaths.EnsureDataFolders();
+                        string line = "{\"type\":\"key_rotation\",\"action\":\"rotated\"}";
+                        File.AppendAllText(Path.Combine(AppPaths.DataFolder, "event_log.jsonl"), line + "\n", new UTF8Encoding(false));
+                    }
+                    catch { }
+                }
+                Diagnostics.Record("settings", "key_rotation_ok", "rotated");
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+                btnRotateKey.Enabled = true;
+            }
         }
 
         private void RefreshToken()
@@ -414,6 +505,7 @@ namespace ZentraManager
                 AppSettings.Current.CloseRouterOnExit = chkCloseRouter.Checked;
                 AppSettings.Current.KeepInTray = chkTray.Checked;
                 AppSettings.Current.StartWithWindows = chkStartup.Checked;
+                AppSettings.Current.ShowTooltips = chkShowTooltips.Checked;
                 AppSettings.Current.Theme = newTheme;
                 AppSettings.Current.ThemeCustomBackground = Ui.ToHex(customBg);
                 AppSettings.Current.ThemeCustomText = Ui.ToHex(customText);

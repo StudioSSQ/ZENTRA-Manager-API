@@ -19,6 +19,7 @@ namespace ZentraManager
         private readonly CheckBox chkTaskbar = new ThemedCheckBox();
         private readonly Button btnAgree = new ThemedButton();
         private readonly Button btnExit = new ThemedButton();
+        private readonly ToolTip tips = Ui.Tips();
         private readonly Label lblLanguage = new Label();
         private readonly Label lblSubtitle = new Label();
         private readonly Label lblSetup = new Label();
@@ -90,6 +91,7 @@ namespace ZentraManager
             root.Controls.Add(buttons, 0, 4);
             btnAgree.Name = "btnAgree"; btnAgree.Width = 130; btnAgree.Height = 36;
             StylePrimary(btnAgree); buttons.Controls.Add(btnAgree);
+            tips.SetToolTip(btnAgree, I18n.T("tip_agree_terms"));
             btnExit.Name = "btnExit"; btnExit.Width = 110; btnExit.Height = 36;
             StyleSecondary(btnExit); buttons.Controls.Add(btnExit);
             CancelButton = btnExit;
