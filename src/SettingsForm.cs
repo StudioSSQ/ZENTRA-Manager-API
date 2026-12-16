@@ -309,8 +309,16 @@ namespace ZentraManager
                 }
                 if (chkDesktop.Checked != oldDesktop) ShortcutManager.ApplyDesktop(chkDesktop.Checked);
                 if (chkTaskbar.Checked != oldTaskbar) ShortcutManager.ApplyTaskbar(chkTaskbar.Checked);
-                if (chkStartup.Checked) RouterAutomation.Apply(true, cfg.Porta);
-                else if (oldStartup) RouterAutomation.Apply(false, cfg.Porta);
+                if (chkStartup.Checked)
+                {
+                    RouterAutomation.Apply(true, cfg.Porta);
+                    RouterAutomation.ApplyTask(true, cfg.Porta);
+                }
+                else if (oldStartup)
+                {
+                    RouterAutomation.Apply(false, cfg.Porta);
+                    RouterAutomation.ApplyTask(false, cfg.Porta);
+                }
                 AppSettings.Current.Save();
                 Diagnostics.Record("settings", "saved", "language=" + AppSettings.Current.Language + "; logs=" + AppSettings.Current.LogsEnabled + "; auto_update=" + AppSettings.Current.AutoUpdate + "; close_router=" + AppSettings.Current.CloseRouterOnExit + "; tray=" + AppSettings.Current.KeepInTray + "; startup=" + AppSettings.Current.StartWithWindows);
                 DialogResult = DialogResult.OK; Close();

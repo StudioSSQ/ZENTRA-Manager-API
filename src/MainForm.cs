@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Net;
+using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
@@ -26,6 +27,8 @@ namespace ZentraManager
         private bool autoUpdateStarted;
         private NotifyIcon tray;
         private bool exitRequested;
+        private System.Windows.Forms.Timer watchdog;
+        private bool watchdogBusy;
 
         public MainForm()
         {
@@ -33,7 +36,11 @@ namespace ZentraManager
             Font = new Font("Segoe UI", 9F);
             BuildInterface();
             SynchronizeConnection(false);
-            if (AppSettings.Current.StartWithWindows) RouterAutomation.Apply(true, cfg.Porta);
+            if (AppSettings.Current.StartWithWindows)
+            {
+                RouterAutomation.Apply(true, cfg.Porta);
+                RouterAutomation.ApplyTask(true, cfg.Porta);
+            }
             Shown += delegate { StartAutoUpdate(); EnsureRouterStarted(); };
         }
 
@@ -86,6 +93,7 @@ namespace ZentraManager
 
             LoadGrid(); CheckHealth(false); UpdateConnectionStatus(); UpdateTitle();
             building = false;
+            UpdateWatchdog();
         }
 
         private void PositionHeaderLabels(Control header)
@@ -401,6 +409,79 @@ namespace ZentraManager
             thread.IsBackground = true; thread.Start();
         }
 
+        // Watchdog de backup: com "Manter na bandeja" ligado, consulta /health a cada 30 s
+        // e pede ao launcher para subir o roteador de novo se ele nao responder em 2 s.
+        private void UpdateWatchdog()
+        {
+            if (AppSettings.Current.KeepInTray)
+            {
+                if (watchdog == null)
+                {
+                    watchdog = new System.Windows.Forms.Timer();
+                    watchdog.Interval = 30000;
+                    watchdog.Tick += delegate { WatchdogTick(); };
+                }
+                if (!watchdog.Enabled) watchdog.Start();
+            }
+            else if (watchdog != null) watchdog.Stop();
+        }
+
+        private void StopWatchdog()
+        {
+            if (watchdog != null)
+            {
+                try { watchdog.Stop(); watchdog.Dispose(); } catch { }
+                watchdog = null;
+            }
+        }
+
+        private void WatchdogTick()
+        {
+            if (watchdogBusy || cfg == null) return;
+            watchdogBusy = true;
+            int port = cfg.Porta;
+            Thread thread = new Thread(delegate()
+            {
+                try
+                {
+                    if (ChatBridge.Healthy(port, 2000)) return;
+                    WatchdogRestart(port);
+                }
+                finally { watchdogBusy = false; }
+            });
+            thread.IsBackground = true; thread.Start();
+        }
+
+        private void WatchdogRestart(int port)
+        {
+            try
+            {
+                if (!File.Exists(AppPaths.RouterExe)) return;
+                string arguments = "start --port " + port + " --config \"" + AppPaths.ProvidersFile + "\" --data-dir \"" + AppPaths.DataFolder + "\"";
+                System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(AppPaths.RouterExe, arguments);
+                psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
+                using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(psi)) { }
+                WatchdogLog();
+                Diagnostics.Record("watchdog", "restart", "router health check failed; restart requested");
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.Record("watchdog", "restart_error", ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        // Registro local sem token e sem segredo: apenas o evento do watchdog.
+        private static void WatchdogLog()
+        {
+            try
+            {
+                AppPaths.EnsureDataFolders();
+                string line = "{\"ts\":\"" + DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss.fff") + "\",\"type\":\"watchdog\",\"action\":\"restart\"}";
+                File.AppendAllText(Path.Combine(AppPaths.DataFolder, "event_log.jsonl"), line + "\n", new UTF8Encoding(false));
+            }
+            catch { }
+        }
+
         private void ShowTray()
         {
             if (tray == null)
@@ -533,12 +614,14 @@ namespace ZentraManager
             {
                 try { ChatBridge.RouterCommand("stop", cfg.Porta); } catch { }
             }
+            StopWatchdog();
             DisposeTray();
             Diagnostics.Record("application", "closing", "normal"); base.OnFormClosing(e);
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            StopWatchdog();
             DisposeTray();
             base.OnFormClosed(e);
         }

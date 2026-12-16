@@ -194,9 +194,15 @@ namespace ZentraManager
             Directory.CreateDirectory(desktop); Directory.CreateDirectory(startup);
 
             string stopBefore = RouterAutomation.BuildStopScript(9123);
-            Check("stop_script_uses_port", stopBefore.Contains("-Port 9123 *'") && stopBefore.Contains("router.ps1") && stopBefore.Contains("Stop-Process") && !stopBefore.Contains("taskkill") && stopBefore.Contains("zentra-router.bat"), "stop script kills router powershell for configured port (not PID 4 of HTTP.sys) and can disable auto-start");
+            Check("stop_script_uses_port", stopBefore.Contains("-Port 9123 *'") && stopBefore.Contains("router.ps1") && stopBefore.Contains("Stop-Process") && !stopBefore.Contains("taskkill") && stopBefore.Contains("zentra-router.bat") && stopBefore.Contains("schtasks /Delete /TN \"ZENTRA Router\" /F"), "stop script kills router powershell for configured port (not PID 4 of HTTP.sys) and can disable auto-start (task + startup script)");
             string startupBefore = RouterAutomation.BuildStartupScript(9123);
             Check("startup_script_hidden_and_standalone", startupBefore.Contains("-WindowStyle Hidden") && startupBefore.Contains("router.ps1") && startupBefore.Contains("-Port 9123") && startupBefore.Contains("-IdleMinutes 0") && startupBefore.Contains("-WatchPid 0"), "startup script runs hidden without owner or idle timeout");
+
+            string taskXml = RouterAutomation.BuildTaskXml(@"C:\Test & Tools\state\router-task.ps1", 9123);
+            Check("task_xml_restart_on_failure", taskXml.Contains("<LogonTrigger>") && taskXml.Contains("<RestartOnFailure>") && taskXml.Contains("<Interval>PT1M</Interval>") && taskXml.Contains("<Count>999</Count>") && taskXml.Contains("powershell.exe</Command>") && taskXml.Contains(@"-File ""C:\Test &amp; Tools\state\router-task.ps1"""), "scheduled task XML: logon trigger, restart every 1 minute up to 999 times, hidden powershell running the watchdog script");
+            string taskScript = RouterAutomation.BuildTaskScript(9123);
+            Check("task_script_keeps_router_alive", taskScript.Contains("router.ps1") && taskScript.Contains("/health") && taskScript.Contains("Start-Process -FilePath $ps") && taskScript.Contains("-WatchPid 0 -IdleMinutes 0") && taskScript.Contains("$port = 9123") && taskScript.Contains("'http://127.0.0.1:' + $port + '/health'"), "watchdog script relaunches router.ps1 hidden when /health fails, with configured port and no owner or idle timeout");
+            Check("task_name_defined", RouterAutomation.TaskName == "ZENTRA Router" && RouterAutomation.TaskScriptPath().EndsWith(RouterAutomation.TaskScriptName), "task name for schtasks create/delete and watchdog script path");
 
             string on = RouterAutomation.Apply(true, 9123, desktop, startup);
             string stopPath = Path.Combine(desktop, RouterAutomation.StopScriptName);
