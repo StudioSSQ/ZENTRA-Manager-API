@@ -207,7 +207,6 @@ Screenshots coming soon.
 
 - `build.ps1 -Test` → PASS (ensure nothing broke)
 - Confirm `README.md` in English has working language selector (correct relative links) and `README.pt-BR.md` also
-- Confirm image paths are correct (`docs/screenshots/main.png`, `docs/screenshots/settings-api.png`)
 - Report in `00_SECRETARIA\Relatorios\readme_i18n.md` with what changed and what the user needs to do (save images)
 
 ---
