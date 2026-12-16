@@ -4,6 +4,14 @@ Esta é uma versão pública em **beta** do **ZENTRA Manager**. O aplicativo est
 
 **Use por sua conta e risco.** O autor e Studio SSQ não se responsabilizam por danos diretos ou indiretos, perda de dados, lucros cessantes ou prejuízos decorrentes do uso ou da incapacidade de usar este aplicativo. O software é distribuído sob a **GNU GPLv3**, sem garantia.
 
+### 🆕 Novidades da versão 1.0.0.5
+
+- **Tema escuro por padrão:** todas as janelas usam a paleta escura, sem preto ou branco puros. Quem já tem `settings.json` sem a chave `theme` também passa a ver o tema escuro.
+- **Aparência personalizável:** nova aba **Configurações → Aparência** com os temas Escuro (padrão), Claro e Personalizado. No personalizado, você escolhe as cores de fundo, texto e destaque, com botão **Restaurar padrão**. Um aviso aparece quando o contraste fica abaixo de 4,5:1.
+- **Janelas e avisos escuros:** barra de título escura no Windows 10/11, barras de rolagem escuras, abas, listas e caixas de seleção desenhadas no tema e um diálogo próprio no lugar das caixas de mensagem do sistema (os erros fatais de início ainda usam a caixa do sistema).
+- **Legibilidade:** os pares principais das paletas escura e clara têm contraste de pelo menos 4,5:1, conferido pelo autoteste.
+- **Versão anterior preservada:** a versão 1.0.0.4 continua nas notas de versão abaixo e seu executável foi guardado em cópia de backup.
+
 ### 🆕 Novidades da versão 1.0.0.4
 
 - **Acesso protegido no roteador:** todas as rotas exigem `Authorization: Bearer <token>` e `Host: 127.0.0.1:<porta>`. Pedidos de navegador (`Origin` ou `Sec-Fetch-Site`) são recusados com 403. Sem token, `/health`, `/` e `/status` devolvem só `ok`, `engine` e `porta`; com token, o detalhe completo. A chave legada `local` só funciona com `allow_legacy_key` ativo no `providers.json`.
@@ -39,7 +47,7 @@ Falha de **segurança** não vai em Issue pública: use [Security](https://githu
 
 ### 📦 O que está incluído
 
-`ZENTRA-Manager-1.0.0.4-beta-portable.zip` contém a pasta `app` pronta para rodar:
+`ZENTRA-Manager-1.0.0.5-beta-portable.zip` contém a pasta `app` pronta para rodar:
 
 - `ZentraManagerAPI.exe` — interface (gerenciador de provedores);
 - `router\zentra-router.exe` — launcher do roteador local;

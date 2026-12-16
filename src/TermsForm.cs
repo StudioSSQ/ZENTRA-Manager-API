@@ -29,7 +29,7 @@ namespace ZentraManager
             reviewOnly = review;
             Ui.SetIcon(this);
             Font = new Font("Segoe UI", 9F);
-            BackColor = Color.White;
+            BackColor = Ui.Background;
             StartPosition = review ? FormStartPosition.CenterParent : FormStartPosition.CenterScreen;
             ClientSize = new Size(780, 640);
             MinimumSize = new Size(640, 520);
@@ -43,7 +43,7 @@ namespace ZentraManager
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
             Controls.Add(root);
 
-            Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Background };
+            Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Panel };
             root.Controls.Add(header, 0, 0);
             PictureBox logo = Ui.Logo(64); logo.Location = new Point(20, 18); header.Controls.Add(logo);
             Label title = new Label
@@ -64,7 +64,7 @@ namespace ZentraManager
 
             txtTerms.Name = "txtTerms"; txtTerms.Dock = DockStyle.Fill; txtTerms.Multiline = true;
             txtTerms.ReadOnly = true; txtTerms.ScrollBars = ScrollBars.Vertical;
-            txtTerms.BorderStyle = BorderStyle.FixedSingle; txtTerms.BackColor = Color.FromArgb(252, 252, 253);
+            txtTerms.BorderStyle = BorderStyle.FixedSingle; txtTerms.BackColor = Ui.Field; txtTerms.ForeColor = Ui.Ink;
             txtTerms.Font = new Font("Segoe UI", 9.5F); txtTerms.Margin = new Padding(16);
             root.Controls.Add(txtTerms, 0, 1);
 
@@ -117,6 +117,7 @@ namespace ZentraManager
                 DialogResult = DialogResult.OK; Close();
             };
             btnExit.Click += delegate { Accepted = false; DialogResult = reviewOnly ? DialogResult.OK : DialogResult.Cancel; Close(); };
+            Ui.ApplyTheme(this);
             Shown += delegate { cboLanguage.Focus(); };
         }
 
@@ -147,11 +148,11 @@ namespace ZentraManager
 
         private static void StylePrimary(Button b)
         {
-            b.FlatStyle = FlatStyle.Flat; b.BackColor = Ui.Blue; b.ForeColor = Color.White; b.FlatAppearance.BorderColor = Ui.Blue;
+            b.FlatStyle = FlatStyle.Flat; b.BackColor = Ui.Blue; b.ForeColor = Ui.OnAccent; b.FlatAppearance.BorderColor = Ui.Blue;
         }
         private static void StyleSecondary(Button b)
         {
-            b.FlatStyle = FlatStyle.Flat; b.BackColor = Color.White; b.ForeColor = Ui.Ink; b.FlatAppearance.BorderColor = Ui.Border;
+            b.FlatStyle = FlatStyle.Flat; b.BackColor = Ui.Panel; b.ForeColor = Ui.Ink; b.FlatAppearance.BorderColor = Ui.Border;
         }
     }
 }

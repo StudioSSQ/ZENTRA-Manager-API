@@ -15,7 +15,7 @@ namespace ZentraManager
         {
             cfg = config; Text = I18n.T("connection_title"); Ui.SetIcon(this);
             StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(650, 510); MinimumSize = new Size(580, 460);
-            Font = new Font("Segoe UI", 9F); BackColor = Color.White; Padding = new Padding(16);
+            Font = new Font("Segoe UI", 9F); BackColor = Ui.Background; Padding = new Padding(16);
             TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -31,7 +31,7 @@ namespace ZentraManager
                 connect.Click += delegate
                 {
                     BridgeResult r = ChatBridge.Sincronizar(cfg, AppPaths.RouterExe, true);
-                    status.ForeColor = r.Ok ? Color.ForestGreen : Color.Firebrick;
+                    status.ForeColor = r.Ok ? Ui.Success : Ui.Error;
                     status.Text = r.Ok ? I18n.T("connect_success") : I18n.T("connect_failure", r.Message);
                 };
             }
@@ -51,7 +51,7 @@ namespace ZentraManager
             start.Click += delegate
             {
                 BridgeResult r = ChatBridge.RouterCommand("start", cfg.Porta);
-                status.ForeColor = r.Ok ? Color.ForestGreen : Color.Firebrick;
+                status.ForeColor = r.Ok ? Ui.Success : Ui.Error;
                 status.Text = r.Ok ? I18n.T("router_started", cfg.Porta) : I18n.T("connect_failure", r.Message);
             };
             copy.Click += delegate
@@ -60,6 +60,7 @@ namespace ZentraManager
                 catch (Exception ex) { status.Text = Diagnostics.Sanitize(ex.Message); }
             };
             CancelButton = close;
+            Ui.ApplyTheme(this);
         }
     }
 }

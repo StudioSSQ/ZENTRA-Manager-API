@@ -273,6 +273,27 @@ namespace ZentraManager
             Add("repair_act_always", "Manter o roteador sempre no ar", "Keep the router always on");
             Add("repair_act_always_confirm", "Será criada a tarefa do Windows ZENTRA Router, com um guardião que sobe o roteador de novo se ele cair. Continuar?", "The Windows task ZENTRA Router will be created, with a guardian that starts the router again if it stops. Continue?");
             Add("repair_done_always", "Roteador sempre no ar ativado.", "Always-on router enabled.");
+
+            Add("ok", "OK", "OK");
+            Add("yes", "Sim", "Yes");
+            Add("no", "Não", "No");
+            Add("settings_appearance", "Aparência", "Appearance");
+            Add("theme_label", "Tema:", "Theme:");
+            Add("theme_dark", "Escuro (padrão)", "Dark (default)");
+            Add("theme_light", "Claro", "Light");
+            Add("theme_custom", "Personalizado", "Custom");
+            Add("theme_help", "O tema escuro é o padrão. O tema personalizado usa o fundo, o texto e o destaque escolhidos abaixo.", "The dark theme is the default. The custom theme uses the background, text, and accent colors chosen below.");
+            Add("theme_background", "Cor de fundo:", "Background color:");
+            Add("theme_text", "Cor do texto:", "Text color:");
+            Add("theme_accent", "Cor de destaque:", "Accent color:");
+            Add("theme_restore", "Restaurar padrão", "Restore defaults");
+            Add("theme_choose_background", "Escolher cor de fundo", "Choose background color");
+            Add("theme_choose_text", "Escolher cor do texto", "Choose text color");
+            Add("theme_choose_accent", "Escolher cor de destaque", "Choose accent color");
+            Add("theme_contrast_warning", "Contraste {0}:1 entre texto e fundo (o recomendado é 4,5:1 ou mais).", "Contrast {0}:1 between text and background (4.5:1 or more is recommended).");
+            Add("theme_contrast_warning_accent", "Contraste {0}:1 entre o texto e o destaque (o recomendado é 4,5:1 ou mais).", "Contrast {0}:1 between text and accent (4.5:1 or more is recommended).");
+            Add("theme_contrast_title", "Contraste baixo", "Low contrast");
+            Add("theme_contrast_save_confirm", "O contraste das cores personalizadas está em {0}:1, abaixo de 4,5:1. Deseja continuar?", "The custom color contrast is {0}:1, below 4.5:1. Do you want to continue?");
         }
 
         private static void Add(string key, string pt, string en)

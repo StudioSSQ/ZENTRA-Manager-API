@@ -1,6 +1,7 @@
 // Autoteste sem janela. Nao altera o providers.json real; usa arquivos temporarios.
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -28,6 +29,8 @@ namespace ZentraManager
                 Check("terms_en", ContainsAll(Legal.Terms(Idioma.Ingles), "GPLv3", "Studio SSQ", "DISABLED", "first version"), "required legal notices");
                 Check("default_logs_off", !AppSettings.Current.LogsEnabled, "factory default must be false in isolated test home");
                 Check("default_lifecycle_off", !AppSettings.Current.CloseRouterOnExit && !AppSettings.Current.KeepInTray && !AppSettings.Current.StartWithWindows, "router keeps running on close, no tray, no auto-start by default");
+                Check("theme_default_dark", AppSettings.Current.Theme == TemaApp.Escuro, "missing theme key defaults to dark");
+                TestTheme();
                 TestRoundtrip();
                 TestCredentialPreservation();
                 TestSanitizerAndLogging();
@@ -59,6 +62,77 @@ namespace ZentraManager
         {
             if (!condition) ok = false;
             output.AppendLine((condition ? "[PASS] " : "[FAIL] ") + name + (string.IsNullOrEmpty(detail) ? "" : " | " + Diagnostics.Sanitize(detail)));
+        }
+
+        private static void TestTheme()
+        {
+            string path = AppPaths.SettingsFile;
+            Directory.CreateDirectory(AppPaths.Root);
+            try
+            {
+                File.WriteAllText(path, "{\"language\":\"pt-BR\"}", new UTF8Encoding(false));
+                AppSettings.Load();
+                bool missingDark = AppSettings.Current.Theme == TemaApp.Escuro;
+                File.WriteAllText(path, "{\"theme\":\"light\"}", new UTF8Encoding(false));
+                AppSettings.Load();
+                bool light = AppSettings.Current.Theme == TemaApp.Claro;
+                File.WriteAllText(path, "{\"theme\":\"custom\",\"theme_custom_background\":\"#101418\",\"theme_custom_text\":\"#F0F0F0\",\"theme_custom_accent\":\"#3366CC\"}", new UTF8Encoding(false));
+                AppSettings.Load();
+                bool custom = AppSettings.Current.Theme == TemaApp.Personalizado
+                    && AppSettings.Current.ThemeCustomBackground == "#101418"
+                    && AppSettings.Current.ThemeCustomText == "#F0F0F0"
+                    && AppSettings.Current.ThemeCustomAccent == "#3366CC";
+                Check("theme_load_variants", missingDark && light && custom, "missing key -> dark; light and custom read from settings.json");
+
+                AppSettings s = new AppSettings();
+                s.Theme = TemaApp.Personalizado;
+                s.ThemeCustomBackground = "#112233";
+                s.ThemeCustomText = "#EEEEEE";
+                s.ThemeCustomAccent = "#AA5500";
+                s.Save();
+                AppSettings r = AppSettings.Load();
+                bool roundtrip = r.Theme == TemaApp.Personalizado && r.ThemeCustomBackground == "#112233"
+                    && r.ThemeCustomText == "#EEEEEE" && r.ThemeCustomAccent == "#AA5500";
+                Check("theme_roundtrip", roundtrip, "theme and custom colors saved and loaded exactly");
+            }
+            finally
+            {
+                try { if (File.Exists(path)) File.Delete(path); } catch { }
+                AppSettings.Load();
+                Ui.ApplySettingsTheme();
+            }
+
+            Ui.SetTheme(TemaApp.Escuro, "", "", "");
+            double dark = MinMainContrast();
+            Ui.SetTheme(TemaApp.Claro, "", "", "");
+            double lightContrast = MinMainContrast();
+            Ui.ApplySettingsTheme();
+            Check("theme_dark_contrast", dark >= 4.5, "lowest main pair=" + dark.ToString("0.00") + ":1");
+            Check("theme_light_contrast", lightContrast >= 4.5, "lowest main pair=" + lightContrast.ToString("0.00") + ":1");
+        }
+
+        private static double MinMainContrast()
+        {
+            Color[][] pairs = new Color[][]
+            {
+                new Color[] { Ui.Ink, Ui.Background },
+                new Color[] { Ui.Muted, Ui.Background },
+                new Color[] { Ui.Ink, Ui.Panel },
+                new Color[] { Ui.Ink, Ui.Field },
+                new Color[] { Ui.OnAccent, Ui.Blue },
+                new Color[] { Ui.Success, Ui.Background },
+                new Color[] { Ui.Error, Ui.Background },
+                new Color[] { Ui.Warning, Ui.Background },
+                new Color[] { Ui.Ink, Ui.Selection },
+                new Color[] { Ui.Ink, Ui.AltRow }
+            };
+            double min = double.MaxValue;
+            foreach (Color[] pair in pairs)
+            {
+                double ratio = Ui.ContrastRatio(pair[0], pair[1]);
+                if (ratio < min) min = ratio;
+            }
+            return min;
         }
 
         private static void TestRoundtrip()

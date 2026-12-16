@@ -9,7 +9,7 @@ ZENTRA_Manager_API\
 │  ├─ Program.cs              entrada, argumentos (--selftest, --check, --test-all, --apply-update)
 │  ├─ App.cs                  caminhos, settings.json, logs, sanitização
 │  ├─ Models.cs               provedor, configuração, resultado de teste
-│  ├─ I18n.cs                 dicionário PT/EN (253 chaves)
+│  ├─ I18n.cs                 dicionário PT/EN (273 chaves)
 │  ├─ Api.cs                  chamadas HTTP aos provedores, modelos, streaming
 │  ├─ Connection.cs           launcher local e custom_router.json
 │  ├─ ConnectionRepair.cs     diagnóstico e reparo guiado da conexão
@@ -20,7 +20,9 @@ ZENTRA_Manager_API\
 │  ├─ ProviderForm.cs         cadastro/edição + catálogo de modelos
 │  ├─ SettingsForm.cs         configurações e diagnóstico
 │  ├─ ConnectionForm.cs       conexão com app de conversa
-│  ├─ SelfTests.cs            53 provas automáticas
+│  ├─ UiTheme.cs              aplica o tema, barra/rolagem escuras, abas/listas e diálogo próprio
+│  ├─ Screenshots.cs          modo --screenshot: capturas das janelas em pasta temporária
+│  ├─ SelfTests.cs            58 provas automáticas
 │  └─ router\ZentraRouter.cs  launcher do roteador (--port/--config/--data-dir)
 ├─ runtime\router\            roteador PowerShell (fonte)
 ├─ app\                       saída do build (exe, assets, terms, router)
@@ -28,6 +30,12 @@ ZENTRA_Manager_API\
 ├─ tests\router-access.ps1    teste do porteiro do roteador (porta livre, dados temporários)
 └─ tests\artifacts\           provas visuais (não versionado)
 ```
+
+## Tema
+
+- `src\App.cs` (`Ui` e `AppSettings`) guarda as paletas escura (padrão) e clara, o tema personalizado e as chaves `theme`, `theme_custom_background`, `theme_custom_text` e `theme_custom_accent` em `settings.json`.
+- `src\UiTheme.cs` aplica as cores aos controles, usa DWM para a barra de título escura (`DWMWA_USE_IMMERSIVE_DARK_MODE` 20, com reserva 19), `SetWindowTheme` para barras de rolagem escuras e desenha abas, listas e menus. `UiMessageBox` substitui `MessageBox` nas telas comuns.
+- O autoteste confere tema escuro sem a chave, ida e volta de `settings.json` e contraste mínimo de 4,5:1 nos pares principais das duas paletas.
 
 ## Fluxo de dados
 
@@ -83,7 +91,8 @@ ZENTRA_Manager_API\
 
 ## Depuração
 
-- `--selftest`: roda as 53 provas em pasta isolada e grava `selftest.txt`.
+- `--selftest`: roda as 58 provas em pasta isolada e grava `selftest.txt`.
+- `--screenshot <pasta>`: gera as capturas das seis janelas com o tema atual usando `ZENTRA_HOME` temporário (nunca os dados reais).
 - `--check`: lê a configuração real, regrava e compara byte a byte (ida e volta exata).
 - `--test-all`: testa todos os provedores da cadeia e mostra provedor/HTTP/causa.
 

@@ -35,6 +35,18 @@ namespace ZentraManager
         private readonly Label lblTokenStatus = new Label();
         private string apiToken = "";
         private bool checking;
+        private readonly ComboBox cboTheme = new ComboBox();
+        private readonly Button btnThemeBackground = Ui.Button("", false, 86);
+        private readonly Button btnThemeText = Ui.Button("", false, 86);
+        private readonly Button btnThemeAccent = Ui.Button("", false, 86);
+        private readonly Label lblThemeBackground = new Label();
+        private readonly Label lblThemeText = new Label();
+        private readonly Label lblThemeAccent = new Label();
+        private readonly Label lblThemeContrast = new Label();
+        private readonly Button btnThemeReset = Ui.Button(I18n.T("theme_restore"), false, 160);
+        private Color customBg = Color.FromArgb(30, 30, 30);
+        private Color customText = Color.FromArgb(230, 230, 230);
+        private Color customAccent = Color.FromArgb(37, 99, 235);
 
         public SettingsForm(ConfigStore config, Action connect = null, Action openDataFolder = null, Action refresh = null, Action clearCooldowns = null, Action stopRouter = null, Action repair = null)
         {
@@ -43,12 +55,13 @@ namespace ZentraManager
             clearCooldownsAction = clearCooldowns; stopRouterAction = stopRouter; repairAction = repair;
             Text = I18n.T("settings"); Ui.SetIcon(this);
             StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(720, 520); MinimumSize = new Size(620, 460);
-            Font = new Font("Segoe UI", 9F); BackColor = Color.White; Padding = new Padding(12);
+            Font = new Font("Segoe UI", 9F); BackColor = Ui.Background; Padding = new Padding(12);
+            InitThemeFields();
 
             TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48)); Controls.Add(root);
-            TabControl tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(15, 5), ItemSize = new Size(120, 30), SizeMode = TabSizeMode.Fixed, Name = "tabsSettings" }; root.Controls.Add(tabs, 0, 0);
-            tabs.TabPages.Add(GeneralTab()); tabs.TabPages.Add(DiagnosticsTab()); tabs.TabPages.Add(UpdatesTab());
+            TabControl tabs = new ThemedTabControl { Dock = DockStyle.Fill, Padding = new Point(15, 5), ItemSize = new Size(120, 30), SizeMode = TabSizeMode.Fixed, Name = "tabsSettings" }; root.Controls.Add(tabs, 0, 0);
+            tabs.TabPages.Add(GeneralTab()); tabs.TabPages.Add(AppearanceTab()); tabs.TabPages.Add(DiagnosticsTab()); tabs.TabPages.Add(UpdatesTab());
             TabPage apiPage = ApiTab(); tabs.TabPages.Add(apiPage);
             tabs.SelectedIndexChanged += delegate { if (ReferenceEquals(tabs.SelectedTab, apiPage)) RefreshToken(); };
 
@@ -58,11 +71,101 @@ namespace ZentraManager
             Button cancel = Ui.Button(I18n.T("cancel"), false, 110); cancel.DialogResult = DialogResult.Cancel; buttons.Controls.Add(cancel);
             AcceptButton = save; CancelButton = cancel;
             save.Click += delegate { SaveSettings(); };
+            Ui.ApplyTheme(this);
+            UpdateThemeControls();
+        }
+
+        private void InitThemeFields()
+        {
+            if (!Ui.TryParseHex(AppSettings.Current.ThemeCustomBackground, out customBg)) Ui.TryParseHex(Ui.DefaultCustomBackground, out customBg);
+            if (!Ui.TryParseHex(AppSettings.Current.ThemeCustomText, out customText)) Ui.TryParseHex(Ui.DefaultCustomText, out customText);
+            if (!Ui.TryParseHex(AppSettings.Current.ThemeCustomAccent, out customAccent)) Ui.TryParseHex(Ui.DefaultCustomAccent, out customAccent);
+            btnThemeBackground.Name = "btnThemeBackground"; btnThemeBackground.Tag = "swatch";
+            btnThemeText.Name = "btnThemeText"; btnThemeText.Tag = "swatch";
+            btnThemeAccent.Name = "btnThemeAccent"; btnThemeAccent.Tag = "swatch";
+            btnThemeBackground.Click += delegate { customBg = PickColor(I18n.T("theme_choose_background"), customBg); UpdateThemeControls(); };
+            btnThemeText.Click += delegate { customText = PickColor(I18n.T("theme_choose_text"), customText); UpdateThemeControls(); };
+            btnThemeAccent.Click += delegate { customAccent = PickColor(I18n.T("theme_choose_accent"), customAccent); UpdateThemeControls(); };
+            btnThemeReset.Click += delegate
+            {
+                cboTheme.SelectedIndex = (int)TemaApp.Escuro;
+                Ui.TryParseHex(Ui.DefaultCustomBackground, out customBg);
+                Ui.TryParseHex(Ui.DefaultCustomText, out customText);
+                Ui.TryParseHex(Ui.DefaultCustomAccent, out customAccent);
+                UpdateThemeControls();
+            };
+        }
+
+        private Color PickColor(string title, Color current)
+        {
+            using (ColorDialog dialog = new ColorDialog())
+            {
+                dialog.FullOpen = true;
+                dialog.Color = current;
+                if (dialog.ShowDialog(this) != DialogResult.OK) return current;
+                return dialog.Color;
+            }
+        }
+
+        private TabPage AppearanceTab()
+        {
+            TabPage page = new TabPage(I18n.T("settings_appearance"));
+            page.Name = "tabSettingsAppearance"; page.Padding = new Padding(18); page.BackColor = Ui.Background;
+            TableLayoutPanel table = BaseTable(page);
+            AddLabel(table, 0, I18n.T("theme_label"));
+            cboTheme.Name = "cboTheme"; cboTheme.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboTheme.Items.AddRange(new object[] { I18n.T("theme_dark"), I18n.T("theme_light"), I18n.T("theme_custom") });
+            cboTheme.SelectedIndex = (int)AppSettings.Current.Theme;
+            cboTheme.Dock = DockStyle.Top;
+            cboTheme.SelectedIndexChanged += delegate { UpdateThemeControls(); };
+            table.Controls.Add(cboTheme, 1, 0);
+            AddWrapped(table, 1, I18n.T("theme_help"));
+            AddThemeRow(table, 2, I18n.T("theme_background"), btnThemeBackground, lblThemeBackground);
+            AddThemeRow(table, 3, I18n.T("theme_text"), btnThemeText, lblThemeText);
+            AddThemeRow(table, 4, I18n.T("theme_accent"), btnThemeAccent, lblThemeAccent);
+            lblThemeContrast.AutoSize = true; lblThemeContrast.MaximumSize = new Size(520, 0);
+            lblThemeContrast.ForeColor = Ui.Warning; lblThemeContrast.Name = "lblThemeContrast"; lblThemeContrast.Margin = new Padding(0, 6, 0, 10);
+            table.Controls.Add(lblThemeContrast, 1, 5);
+            btnThemeReset.Name = "btnThemeReset"; table.Controls.Add(btnThemeReset, 1, 6);
+            return page;
+        }
+
+        private void AddThemeRow(TableLayoutPanel table, int row, string label, Button swatch, Label hex)
+        {
+            AddLabel(table, row, label);
+            FlowLayoutPanel line = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 4) };
+            swatch.Width = 86; swatch.Height = 27; swatch.Margin = new Padding(0, 0, 8, 0);
+            hex.AutoSize = true; hex.ForeColor = Ui.Muted; hex.Margin = new Padding(0, 6, 0, 0);
+            line.Controls.Add(swatch); line.Controls.Add(hex);
+            table.Controls.Add(line, 1, row);
+        }
+
+        private void UpdateThemeControls()
+        {
+            bool custom = cboTheme.SelectedIndex == (int)TemaApp.Personalizado;
+            btnThemeBackground.Enabled = custom; btnThemeText.Enabled = custom; btnThemeAccent.Enabled = custom;
+            btnThemeBackground.BackColor = customBg; btnThemeText.BackColor = customText; btnThemeAccent.BackColor = customAccent;
+            btnThemeBackground.FlatAppearance.BorderColor = Ui.Border;
+            btnThemeText.FlatAppearance.BorderColor = Ui.Border;
+            btnThemeAccent.FlatAppearance.BorderColor = Ui.Border;
+            lblThemeBackground.Text = Ui.ToHex(customBg);
+            lblThemeText.Text = Ui.ToHex(customText);
+            lblThemeAccent.Text = Ui.ToHex(customAccent);
+            string warning = "";
+            if (custom)
+            {
+                double bgText = Ui.ContrastRatio(customBg, customText);
+                double accentText = Ui.ContrastRatio(customAccent, Ui.TextOnAccent(customAccent));
+                double worst = Math.Min(bgText, accentText);
+                if (worst < 4.5)
+                    warning = bgText <= accentText ? I18n.T("theme_contrast_warning", bgText.ToString("0.0")) : I18n.T("theme_contrast_warning_accent", accentText.ToString("0.0"));
+            }
+            lblThemeContrast.Text = warning;
         }
 
         private TabPage GeneralTab()
         {
-            TabPage page = new TabPage(I18n.T("settings_general")); page.BackColor = Color.White; page.Padding = new Padding(18);
+            TabPage page = new TabPage(I18n.T("settings_general")); page.BackColor = Ui.Background; page.Padding = new Padding(18);
             TableLayoutPanel table = BaseTable(page);
             AddLabel(table, 0, I18n.T("language"));
             cboLanguage.Name = "cboSettingsLanguage"; cboLanguage.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -111,7 +214,7 @@ namespace ZentraManager
 
         private TabPage DiagnosticsTab()
         {
-            TabPage page = new TabPage(I18n.T("settings_diagnostics")); page.BackColor = Color.White; page.Padding = new Padding(18);
+            TabPage page = new TabPage(I18n.T("settings_diagnostics")); page.BackColor = Ui.Background; page.Padding = new Padding(18);
             TableLayoutPanel table = BaseTable(page);
             chkLogs.Name = "chkLogsEnabled"; chkLogs.Text = I18n.T("logs_enabled"); chkLogs.AutoSize = true; chkLogs.Checked = AppSettings.Current.LogsEnabled;
             table.Controls.Add(chkLogs, 0, 0); table.SetColumnSpan(chkLogs, 2);
@@ -138,7 +241,7 @@ namespace ZentraManager
 
         private TabPage UpdatesTab()
         {
-            TabPage page = new TabPage(I18n.T("settings_updates")); page.BackColor = Color.White; page.Padding = new Padding(18);
+            TabPage page = new TabPage(I18n.T("settings_updates")); page.BackColor = Ui.Background; page.Padding = new Padding(18);
             TableLayoutPanel table = BaseTable(page);
             chkUpdates.Name = "chkAutoUpdate"; chkUpdates.Text = I18n.T("auto_update"); chkUpdates.AutoSize = true; chkUpdates.Checked = AppSettings.Current.AutoUpdate;
             table.Controls.Add(chkUpdates, 0, 0); table.SetColumnSpan(chkUpdates, 2);
@@ -155,7 +258,7 @@ namespace ZentraManager
         private TabPage ApiTab()
         {
             TabPage page = new TabPage(I18n.T("settings_api"));
-            page.Name = "tabSettingsApi"; page.BackColor = Color.White; page.Padding = new Padding(18);
+            page.Name = "tabSettingsApi"; page.BackColor = Ui.Background; page.Padding = new Padding(18);
             TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 10 };
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             page.Controls.Add(table);
@@ -214,18 +317,18 @@ namespace ZentraManager
             catch (Exception ex)
             {
                 Diagnostics.Record("settings", "opencode_sync_error", ex.GetType().Name + ": " + ex.Message);
-                MessageBox.Show(this, I18n.T("api_sync_failed", Diagnostics.Sanitize(ex.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiMessageBox.Show(this, I18n.T("api_sync_failed", Diagnostics.Sanitize(ex.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             OpenCodeSyncResult r = OpenCodeSync.Sync(current, OpenCodeSync.DefaultConfigPath(), OpenCodeSync.DefaultBackupRoot());
             if (!r.Ok)
             {
                 Diagnostics.Record("settings", "opencode_sync_error", r.Message);
-                MessageBox.Show(this, I18n.T("api_sync_failed", Diagnostics.Sanitize(r.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiMessageBox.Show(this, I18n.T("api_sync_failed", Diagnostics.Sanitize(r.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             Diagnostics.Record("settings", "opencode_sync_ok", "models=" + r.Count + "; backup=" + (r.BackupPath.Length > 0 ? "created" : "none"));
-            MessageBox.Show(this, I18n.T("api_sync_ok", r.Count), I18n.T("settings_api"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            UiMessageBox.Show(this, I18n.T("api_sync_ok", r.Count), I18n.T("settings_api"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void RefreshToken()
@@ -261,7 +364,7 @@ namespace ZentraManager
             catch (Exception ex)
             {
                 Diagnostics.Record("settings", "api_copy_error", ex.GetType().Name);
-                MessageBox.Show(this, I18n.T("api_copy_failed"), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiMessageBox.Show(this, I18n.T("api_copy_failed"), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -292,6 +395,14 @@ namespace ZentraManager
             string newData = txtData.Text.Trim();
             try
             {
+                TemaApp newTheme = (TemaApp)cboTheme.SelectedIndex;
+                if (newTheme == TemaApp.Personalizado)
+                {
+                    double bgText = Ui.ContrastRatio(customBg, customText);
+                    double accentText = Ui.ContrastRatio(customAccent, Ui.TextOnAccent(customAccent));
+                    double worst = Math.Min(bgText, accentText);
+                    if (worst < 4.5 && UiMessageBox.Show(this, I18n.T("theme_contrast_save_confirm", worst.ToString("0.0")), I18n.T("theme_contrast_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                }
                 if (string.IsNullOrWhiteSpace(newData)) throw new InvalidOperationException(I18n.T("data_folder"));
                 newData = Path.GetFullPath(Environment.ExpandEnvironmentVariables(newData));
                 if (!Directory.Exists(newData)) Directory.CreateDirectory(newData);
@@ -303,6 +414,10 @@ namespace ZentraManager
                 AppSettings.Current.CloseRouterOnExit = chkCloseRouter.Checked;
                 AppSettings.Current.KeepInTray = chkTray.Checked;
                 AppSettings.Current.StartWithWindows = chkStartup.Checked;
+                AppSettings.Current.Theme = newTheme;
+                AppSettings.Current.ThemeCustomBackground = Ui.ToHex(customBg);
+                AppSettings.Current.ThemeCustomText = Ui.ToHex(customText);
+                AppSettings.Current.ThemeCustomAccent = Ui.ToHex(customAccent);
                 AppSettings.Current.DataFolder = newData;
                 AppSettings.Current.Save();
                 if (!string.Equals(oldData, newData, StringComparison.OrdinalIgnoreCase))
@@ -323,13 +438,13 @@ namespace ZentraManager
                     RouterAutomation.ApplyTask(false, cfg.Porta);
                 }
                 AppSettings.Current.Save();
-                Diagnostics.Record("settings", "saved", "language=" + AppSettings.Current.Language + "; logs=" + AppSettings.Current.LogsEnabled + "; auto_update=" + AppSettings.Current.AutoUpdate + "; close_router=" + AppSettings.Current.CloseRouterOnExit + "; tray=" + AppSettings.Current.KeepInTray + "; startup=" + AppSettings.Current.StartWithWindows);
+                Diagnostics.Record("settings", "saved", "language=" + AppSettings.Current.Language + "; logs=" + AppSettings.Current.LogsEnabled + "; auto_update=" + AppSettings.Current.AutoUpdate + "; close_router=" + AppSettings.Current.CloseRouterOnExit + "; tray=" + AppSettings.Current.KeepInTray + "; startup=" + AppSettings.Current.StartWithWindows + "; theme=" + AppSettings.Current.Theme);
                 DialogResult = DialogResult.OK; Close();
             }
             catch (Exception ex)
             {
                 Diagnostics.Record("settings", "save_error", ex.GetType().Name + ": " + ex.Message);
-                MessageBox.Show(this, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiMessageBox.Show(this, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -364,7 +479,7 @@ namespace ZentraManager
                         else
                         {
                             lblUpdate.Text = downloaded.Message;
-                            if (MessageBox.Show(this, downloaded.Message, I18n.T("settings_updates"), MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK)
+                            if (UiMessageBox.Show(this, downloaded.Message, I18n.T("settings_updates"), MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK)
                             {
                                 UpdateManager.StartApplyAndRestart(downloaded.StagingFolder); Application.Exit();
                             }
@@ -390,13 +505,13 @@ namespace ZentraManager
                     if (dialog.ShowDialog(owner) != DialogResult.OK) return;
                     File.WriteAllText(dialog.FileName, Diagnostics.BuildReport(cfg), new System.Text.UTF8Encoding(false));
                     Diagnostics.Record("diagnostics", "report_exported", "user selected destination");
-                    MessageBox.Show(owner, I18n.T("report_saved", dialog.FileName), I18n.T("export_report"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiMessageBox.Show(owner, I18n.T("report_saved", dialog.FileName), I18n.T("export_report"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
             catch (Exception ex)
             {
                 Diagnostics.Record("diagnostics", "report_error", ex.GetType().Name + ": " + ex.Message);
-                MessageBox.Show(owner, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiMessageBox.Show(owner, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

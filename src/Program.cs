@@ -12,6 +12,7 @@ namespace ZentraManager
         private static int Main(string[] args)
         {
             AppSettings.Load();
+            Ui.ApplySettingsTheme();
             if (args.Length >= 4 && args[0] == "--apply-update")
             {
                 int pid; int.TryParse(args[2], out pid);
@@ -20,6 +21,7 @@ namespace ZentraManager
             if (args.Length > 0 && args[0] == "--selftest") return SelfTests.Run();
             if (args.Length > 0 && args[0] == "--check") return CheckCurrent();
             if (args.Length > 0 && args[0] == "--test-all") return TestAllCurrent();
+            if (args.Length >= 2 && args[0] == "--screenshot") return Screenshots.Run(args[1]);
 
             Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

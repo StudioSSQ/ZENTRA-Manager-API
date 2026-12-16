@@ -3,6 +3,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Text;
 using System.Windows.Forms;
 
 namespace ZentraManager
@@ -12,7 +13,7 @@ namespace ZentraManager
         private readonly ConfigStore cfg;
         private readonly ConnectionRepairer repairer;
         private ConnectionDiagnosis diag;
-        private readonly Panel listPanel = new Panel();
+        private readonly TextBox listChecks = new TextBox();
         private readonly FlowLayoutPanel actionsPanel = new FlowLayoutPanel();
         private readonly Label lblMessage = new Label();
         private readonly Label lblNext = new Label();
@@ -27,7 +28,7 @@ namespace ZentraManager
 
             Text = I18n.T("repair_title"); Ui.SetIcon(this);
             StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(720, 560); MinimumSize = new Size(620, 480);
-            Font = new Font("Segoe UI", 9F); BackColor = Color.White; Padding = new Padding(14);
+            Font = new Font("Segoe UI", 9F); BackColor = Ui.Background; Padding = new Padding(14);
 
             TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -40,14 +41,16 @@ namespace ZentraManager
             Label intro = new Label { Text = I18n.T("repair_intro"), AutoSize = true, MaximumSize = new Size(660, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 10) };
             root.Controls.Add(intro, 0, 0);
 
-            listPanel.Dock = DockStyle.Fill; listPanel.AutoScroll = true; listPanel.BackColor = Color.FromArgb(250, 251, 253); listPanel.Padding = new Padding(10);
-            root.Controls.Add(listPanel, 0, 1);
+            listChecks.Name = "txtRepairChecks"; listChecks.Dock = DockStyle.Fill; listChecks.ReadOnly = true; listChecks.Multiline = true;
+            listChecks.BorderStyle = BorderStyle.FixedSingle; listChecks.BackColor = Ui.Field; listChecks.ForeColor = Ui.Ink;
+            listChecks.WordWrap = true; listChecks.Font = new Font("Segoe UI", 9F); listChecks.ScrollBars = ScrollBars.Vertical;
+            root.Controls.Add(listChecks, 0, 1);
 
             actionsPanel.Dock = DockStyle.Top; actionsPanel.AutoSize = true; actionsPanel.WrapContents = true; actionsPanel.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight; actionsPanel.Margin = new Padding(0, 8, 0, 4);
             root.Controls.Add(actionsPanel, 0, 2);
 
             TableLayoutPanel messages = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 2 };
-            lblMessage.AutoSize = true; lblMessage.MaximumSize = new Size(660, 0); lblMessage.ForeColor = Color.ForestGreen; lblMessage.Margin = new Padding(0, 2, 0, 2);
+            lblMessage.AutoSize = true; lblMessage.MaximumSize = new Size(660, 0); lblMessage.ForeColor = Ui.Success; lblMessage.Margin = new Padding(0, 2, 0, 2);
             lblNext.AutoSize = true; lblNext.MaximumSize = new Size(660, 0); lblNext.ForeColor = Ui.Muted; lblNext.Margin = new Padding(0, 2, 0, 2);
             messages.Controls.Add(lblMessage, 0, 0); messages.Controls.Add(lblNext, 0, 1);
             root.Controls.Add(messages, 0, 3);
@@ -63,16 +66,17 @@ namespace ZentraManager
             btnUndo.Click += delegate
             {
                 bool ok = repairer.Undo();
-                lblMessage.ForeColor = ok ? Color.ForestGreen : Color.Firebrick;
+                lblMessage.ForeColor = ok ? Ui.Success : Ui.Error;
                 lblMessage.Text = I18n.T(ok ? "repair_undo_ok" : "repair_failed", "");
                 RefreshDiagnosis();
             };
             Load += delegate { RefreshDiagnosis(); };
+            Ui.ApplyTheme(this);
         }
 
         private bool Confirm(string key, params object[] args)
         {
-            return MessageBox.Show(this, I18n.T(key, args), I18n.T("repair_confirmation_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+            return UiMessageBox.Show(this, I18n.T(key, args), I18n.T("repair_confirmation_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
         }
 
         private void RefreshDiagnosis()
@@ -82,18 +86,13 @@ namespace ZentraManager
             {
                 diag = ConnectionDoctor.Diagnose(cfg.Porta, AppPaths.ProvidersFile, AppPaths.DataFolder, repairer.ClientPath);
                 repairer.Port = cfg.Porta;
-                listPanel.Controls.Clear();
-                int y = 4;
+                listChecks.Text = "";
+                StringBuilder lines = new StringBuilder();
                 foreach (RepairCheck c in diag.Checks)
-                {
-                    Label l = new Label();
-                    l.AutoSize = true; l.MaximumSize = new Size(640, 0);
-                    l.Location = new Point(6, y);
-                    l.ForeColor = c.Ok ? Color.ForestGreen : Color.Firebrick;
-                    l.Text = (c.Ok ? "\u2714 " : "\u2716 ") + c.Text;
-                    listPanel.Controls.Add(l);
-                    y += l.PreferredHeight + 6;
-                }
+                    lines.AppendLine((c.Ok ? "\u2714 " : "\u2716 ") + c.Text).AppendLine();
+                listChecks.Text = lines.ToString();
+                listChecks.SelectionStart = 0; listChecks.SelectionLength = 0;
+                listChecks.ScrollToCaret();
                 BuildActions();
                 btnUndo.Enabled = repairer.CanUndo;
                 lblNext.Text = (!diag.ChainOk || (diag.HealthOk && diag.HttpStatus != 200)) ? I18n.T("repair_limits") + " " + I18n.T("repair_step_next") : I18n.T("repair_limits");
@@ -115,7 +114,7 @@ namespace ZentraManager
                     Cursor = Cursors.WaitCursor;
                     bool ok;
                     try { ok = repairer.StartRouter(); } finally { Cursor = Cursors.Default; }
-                    lblMessage.ForeColor = ok ? Color.ForestGreen : Color.Firebrick;
+                    lblMessage.ForeColor = ok ? Ui.Success : Ui.Error;
                     lblMessage.Text = I18n.T(ok ? "repair_done_start" : "repair_failed", "");
                     RefreshDiagnosis();
                 };
@@ -131,7 +130,7 @@ namespace ZentraManager
                     Cursor = Cursors.WaitCursor;
                     bool ok;
                     try { ok = repairer.RegenerateTokenAndResync(); } finally { Cursor = Cursors.Default; }
-                    lblMessage.ForeColor = ok ? Color.ForestGreen : Color.Firebrick;
+                    lblMessage.ForeColor = ok ? Ui.Success : Ui.Error;
                     lblMessage.Text = I18n.T(ok ? "repair_done_token" : "repair_failed", "");
                     RefreshDiagnosis();
                 };
@@ -145,7 +144,7 @@ namespace ZentraManager
                 {
                     if (!Confirm("repair_act_resync_confirm")) return;
                     bool ok = repairer.ForceResyncClient();
-                    lblMessage.ForeColor = ok ? Color.ForestGreen : Color.Firebrick;
+                    lblMessage.ForeColor = ok ? Ui.Success : Ui.Error;
                     lblMessage.Text = I18n.T(ok ? "repair_done_resync" : "repair_failed", "");
                     RefreshDiagnosis();
                 };
@@ -161,7 +160,7 @@ namespace ZentraManager
                     Cursor = Cursors.WaitCursor;
                     bool ok;
                     try { ok = repairer.EnableAlwaysOn(); } finally { Cursor = Cursors.Default; }
-                    lblMessage.ForeColor = ok ? Color.ForestGreen : Color.Firebrick;
+                    lblMessage.ForeColor = ok ? Ui.Success : Ui.Error;
                     lblMessage.Text = I18n.T(ok ? "repair_done_always" : "repair_failed", "");
                     RefreshDiagnosis();
                 };
@@ -183,10 +182,10 @@ namespace ZentraManager
                         if (np > 0)
                         {
                             cfg.Porta = np;
-                            lblMessage.ForeColor = Color.ForestGreen;
+                            lblMessage.ForeColor = Ui.Success;
                             lblMessage.Text = I18n.T("repair_done_changeport", np);
                         }
-                        else { lblMessage.ForeColor = Color.Firebrick; lblMessage.Text = I18n.T("repair_failed", ""); }
+                        else { lblMessage.ForeColor = Ui.Error; lblMessage.Text = I18n.T("repair_failed", ""); }
                         RefreshDiagnosis();
                     };
                     actionsPanel.Controls.Add(b);

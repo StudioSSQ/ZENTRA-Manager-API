@@ -87,6 +87,7 @@ namespace ZentraManager
                 UpdateExistingKeyInfo(existing);
                 loading = false;
             }
+            Ui.ApplyTheme(this);
         }
 
         private static Preset[] Presets()
@@ -177,7 +178,7 @@ namespace ZentraManager
             return true;
         }
 
-        private void Warn(string text) { Diagnostics.Record("provider_form", "validation", text); MessageBox.Show(this, text, I18n.T("missing_info"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        private void Warn(string text) { Diagnostics.Record("provider_form", "validation", text); UiMessageBox.Show(this, text, I18n.T("missing_info"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
 
         private void Confirm()
         {
@@ -217,8 +218,8 @@ namespace ZentraManager
                     BeginInvoke(new Action(delegate()
                     {
                         btnModels.Enabled = true; btnTest.Enabled = true;
-                        if (list.Itens.Count == 0) { lblTest.ForeColor = Color.Firebrick; lblTest.Text = I18n.T("list_failed", list.Erro); return; }
-                        lblTest.ForeColor = Color.ForestGreen;
+                        if (list.Itens.Count == 0) { lblTest.ForeColor = Ui.Error; lblTest.Text = I18n.T("list_failed", list.Erro); return; }
+                        lblTest.ForeColor = Ui.Success;
                         lblTest.Text = I18n.T("models_found", list.Itens.Count, list.Local ? I18n.T("local_catalog") : "");
                         using (ModelPickerForm picker = new ModelPickerForm(list.Itens, p.Id, txtModel.Text.Trim()))
                         {
@@ -249,7 +250,7 @@ namespace ZentraManager
                 {
                     BeginInvoke(new Action(delegate()
                     {
-                        btnTest.Enabled = true; lblTest.ForeColor = r.Ok ? Color.ForestGreen : Color.Firebrick;
+                        btnTest.Enabled = true; lblTest.ForeColor = r.Ok ? Ui.Success : Ui.Error;
                         lblTest.Text = I18n.T(r.Ok ? "test_pass" : "test_fail", r.Mensagem);
                     }));
                 }
@@ -272,7 +273,7 @@ namespace ZentraManager
         {
             all = items; Text = I18n.T("models_title", origin); Ui.SetIcon(this);
             StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(680, 570); MinimumSize = new Size(500, 400);
-            Font = new Font("Segoe UI", 9F); BackColor = Color.White; Padding = new Padding(12);
+            Font = new Font("Segoe UI", 9F); BackColor = Ui.Background; Padding = new Padding(12);
             TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42)); root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
@@ -296,6 +297,7 @@ namespace ZentraManager
                 ModelItem m = o as ModelItem;
                 if (m != null && string.Equals(m.Id, current, StringComparison.OrdinalIgnoreCase)) { list.SelectedItem = m; break; }
             }
+            Ui.ApplyTheme(this);
             Shown += delegate { txtSearch.Focus(); };
         }
 

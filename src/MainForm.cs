@@ -30,23 +30,27 @@ namespace ZentraManager
         private System.Windows.Forms.Timer watchdog;
         private bool watchdogBusy;
 
-        public MainForm()
+        public MainForm() : this(false) { }
+
+        public MainForm(bool previewOnly)
         {
             cfg = ConfigStore.Carregar(AppPaths.ProvidersFile);
             Font = new Font("Segoe UI", 9F);
             BuildInterface();
-            SynchronizeConnection(false);
-            if (AppSettings.Current.StartWithWindows)
+            if (!previewOnly) SynchronizeConnection(false);
+            if (!previewOnly && AppSettings.Current.StartWithWindows)
             {
                 RouterAutomation.Apply(true, cfg.Porta);
                 RouterAutomation.ApplyTask(true, cfg.Porta);
             }
-            Shown += delegate { StartAutoUpdate(); EnsureRouterStarted(); };
+            if (!previewOnly) Shown += delegate { StartAutoUpdate(); EnsureRouterStarted(); };
         }
 
         private void BuildInterface()
         {
             building = true;
+            Ui.ApplySettingsTheme();
+            if (tray != null) DisposeTray();
             Controls.Clear();
             if (tips != null) tips.Dispose();
             tips = Ui.Tips();
@@ -58,7 +62,7 @@ namespace ZentraManager
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 76)); root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 150)); Controls.Add(root);
 
-            Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 10, 16, 8) };
+            Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Panel, Padding = new Padding(16, 10, 16, 8) };
             root.Controls.Add(header, 0, 0);
             PictureBox logo = Ui.Logo(40); logo.Location = new Point(16, 14); header.Controls.Add(logo);
             Label title = new Label { Text = AppInfo.Nome, Font = new Font("Segoe UI", 14F, FontStyle.Bold), ForeColor = Ui.Ink, AutoSize = true, Location = new Point(68, 8) };
@@ -80,7 +84,7 @@ namespace ZentraManager
             activity = new TextBox
             {
                 Name = "txtActivity", Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
-                BackColor = Color.FromArgb(252, 252, 253), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.5F)
+                BackColor = Ui.Field, ForeColor = Ui.Ink, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.5F)
             };
             footer.Controls.Add(activity);
             FlowLayoutPanel actions = new FlowLayoutPanel
@@ -93,6 +97,7 @@ namespace ZentraManager
             AddFooterButton(actions, "repair", 150, delegate { OpenRepair(); });
 
             LoadGrid(); CheckHealth(false); UpdateConnectionStatus(); UpdateTitle();
+            Ui.ApplyTheme(this);
             building = false;
             UpdateWatchdog();
         }
@@ -107,18 +112,20 @@ namespace ZentraManager
         {
             grid = new DataGridView
             {
-                Name = "gridProviders", Dock = DockStyle.Fill, BackgroundColor = Color.White, BorderStyle = BorderStyle.FixedSingle,
+                Name = "gridProviders", Dock = DockStyle.Fill, BackgroundColor = Ui.Panel, BorderStyle = BorderStyle.FixedSingle,
                 AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false, ReadOnly = true,
                 RowHeadersVisible = false, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, GridColor = Color.FromArgb(232, 235, 240),
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, GridColor = Ui.GridLine,
                 EnableHeadersVisualStyles = false, ColumnHeadersHeight = 32, RowTemplate = { Height = 30 }
             };
-            grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(248, 249, 251);
-            grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(80, 86, 96);
+            grid.ColumnHeadersDefaultCellStyle.BackColor = Ui.GridHeader;
+            grid.ColumnHeadersDefaultCellStyle.ForeColor = Ui.Muted;
             grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(250, 251, 253);
-            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(226, 236, 254);
-            grid.DefaultCellStyle.SelectionForeColor = Color.FromArgb(20, 24, 30);
+            grid.AlternatingRowsDefaultCellStyle.BackColor = Ui.AltRow;
+            grid.DefaultCellStyle.BackColor = Ui.Panel;
+            grid.DefaultCellStyle.ForeColor = Ui.Ink;
+            grid.DefaultCellStyle.SelectionBackColor = Ui.Selection;
+            grid.DefaultCellStyle.SelectionForeColor = Ui.Ink;
             AddColumn("", 34); AddColumn(I18n.T("col_provider"), 105); AddColumn(I18n.T("col_model"), 205);
             AddColumn(I18n.T("col_server"), 170); AddColumn(I18n.T("col_key"), 100); AddColumn(I18n.T("col_status"), 105);
             grid.SelectionChanged += delegate { UpdateButtons(); };
@@ -145,7 +152,7 @@ namespace ZentraManager
             bTest = AddSideButton(panel, "test_this", "btnTest", delegate { TestSelected(); }, "tip_test");
             bTestAll = AddSideButton(panel, "test_all", "btnTestAll", delegate { TestAll(); }, "tip_test_all");
             bSave = AddSideButton(panel, "save", "btnSave", delegate { SaveConfig(); }, "tip_save");
-            bSave.BackColor = Ui.Blue; bSave.ForeColor = Color.White; bSave.FlatAppearance.BorderColor = Ui.Blue;
+            bSave.BackColor = Ui.Blue; bSave.ForeColor = Ui.OnAccent; bSave.FlatAppearance.BorderColor = Ui.Blue;
         }
 
         private Button AddSideButton(Control parent, string key, string name, EventHandler action, string tipKey)
@@ -220,7 +227,7 @@ namespace ZentraManager
             {
                 if (form.ShowDialog(this) != DialogResult.OK) return;
                 Provider p = form.Resultado;
-                if (Exists(p.Id, null)) { MessageBox.Show(this, I18n.T("duplicate_id", p.Id), I18n.T("duplicate_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+                if (Exists(p.Id, null)) { UiMessageBox.Show(this, I18n.T("duplicate_id", p.Id), I18n.T("duplicate_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
                 cfg.Cadeia.Add(p); if (!string.IsNullOrEmpty(form.ChaveNova)) pendingKeys[p] = form.ChaveNova;
                 dirty = true; LoadGrid(); grid.ClearSelection(); grid.Rows[grid.Rows.Count - 1].Selected = true;
                 Write("provider", "added_pending", I18n.T("added", p.Id, p.Model));
@@ -236,7 +243,7 @@ namespace ZentraManager
             {
                 if (form.ShowDialog(this) != DialogResult.OK) return;
                 Provider p = form.Resultado;
-                if (Exists(p.Id, current)) { MessageBox.Show(this, I18n.T("duplicate_id", p.Id), I18n.T("duplicate_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+                if (Exists(p.Id, current)) { UiMessageBox.Show(this, I18n.T("duplicate_id", p.Id), I18n.T("duplicate_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
                 cfg.Cadeia[i] = p;
                 if (pendingKeys.ContainsKey(current)) pendingKeys.Remove(current);
                 if (!string.IsNullOrEmpty(form.ChaveNova)) pendingKeys[p] = form.ChaveNova;
@@ -253,7 +260,7 @@ namespace ZentraManager
         private void RemoveProvider()
         {
             int i = SelectedIndex(); if (i < 0) return; Provider p = cfg.Cadeia[i];
-            if (MessageBox.Show(this, I18n.T("remove_confirm", p.Id), I18n.T("remove_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (UiMessageBox.Show(this, I18n.T("remove_confirm", p.Id), I18n.T("remove_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             cfg.Cadeia.RemoveAt(i); cfg.Desativados.Add(p); if (pendingKeys.ContainsKey(p)) pendingKeys.Remove(p);
             dirty = true; LoadGrid(); Write("provider", "removed_pending", I18n.T("removed", p.Id));
         }
@@ -270,7 +277,7 @@ namespace ZentraManager
         {
             foreach (Provider p in cfg.Cadeia)
                 if (string.IsNullOrWhiteSpace(p.Id) || string.IsNullOrWhiteSpace(p.Model) || string.IsNullOrWhiteSpace(p.BaseUrl))
-                { MessageBox.Show(this, I18n.T("empty_provider"), I18n.T("not_saved"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+                { UiMessageBox.Show(this, I18n.T("empty_provider"), I18n.T("not_saved"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             try
             {
                 foreach (KeyValuePair<Provider, string> item in pendingKeys)
@@ -288,7 +295,7 @@ namespace ZentraManager
             catch (Exception ex)
             {
                 Write("configuration", "save_error", ex.GetType().Name + ": " + ex.Message);
-                MessageBox.Show(this, I18n.T("save_failed", Diagnostics.Sanitize(ex.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiMessageBox.Show(this, I18n.T("save_failed", Diagnostics.Sanitize(ex.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -387,7 +394,7 @@ namespace ZentraManager
 
         private void StopRouter()
         {
-            if (MessageBox.Show(this, I18n.T("stop_confirm"), I18n.T("stop_router"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+            if (UiMessageBox.Show(this, I18n.T("stop_confirm"), I18n.T("stop_router"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
             BridgeResult r = ChatBridge.RouterCommand("stop", cfg.Porta);
             Write("router", r.Ok ? "stopped" : "stop_error", r.Ok ? I18n.T("router_stopped") : I18n.T("stop_failed", r.Message)); CheckHealth(false);
         }
@@ -499,6 +506,7 @@ namespace ZentraManager
                 ToolStripMenuItem exit = new ToolStripMenuItem(I18n.T("tray_exit"));
                 exit.Click += delegate { ExitFromTray(); };
                 menu.Items.Add(open); menu.Items.Add(stop); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(exit);
+                Ui.StyleMenu(menu);
                 tray = new NotifyIcon();
                 tray.Text = AppInfo.Nome;
                 try { tray.Icon = File.Exists(AppPaths.IconFile) ? new Icon(AppPaths.IconFile) : SystemIcons.Application; }
@@ -556,7 +564,7 @@ namespace ZentraManager
             if (!ChatBridge.GooseExists()) { lblConnection.Text = I18n.T("chat_not_found"); lblConnection.ForeColor = Ui.Muted; return; }
             bool connected = ChatBridge.Conectado(cfg.Porta);
             lblConnection.Text = I18n.T(connected ? "chat_connected" : "chat_not_connected");
-            lblConnection.ForeColor = connected ? Color.ForestGreen : Color.FromArgb(150, 110, 30);
+            lblConnection.ForeColor = connected ? Ui.Success : Ui.Warning;
         }
 
         private void OpenRepair()
@@ -567,7 +575,7 @@ namespace ZentraManager
 
         private void OpenSettings()
         {
-            if (dirty) { MessageBox.Show(this, I18n.T("save_before_settings"), I18n.T("settings"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (dirty) { UiMessageBox.Show(this, I18n.T("save_before_settings"), I18n.T("settings"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             string oldData = AppPaths.DataFolder;
             using (SettingsForm form = new SettingsForm(cfg,
                 delegate { using (ConnectionForm f = new ConnectionForm(cfg)) f.ShowDialog(this); UpdateConnectionStatus(); },
@@ -613,7 +621,7 @@ namespace ZentraManager
             bool userClose = e.CloseReason == CloseReason.UserClosing && !exitRequested;
             if (dirty && userClose)
             {
-                if (MessageBox.Show(this, I18n.T("close_unsaved"), AppInfo.Nome, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                if (UiMessageBox.Show(this, I18n.T("close_unsaved"), AppInfo.Nome, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 { e.Cancel = true; return; }
             }
             // Opt-in: so minimiza para a bandeja se o usuario marcou a opcao.

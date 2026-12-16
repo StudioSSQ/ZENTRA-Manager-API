@@ -5,6 +5,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Reflection;
@@ -18,21 +19,22 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("ZENTRA Manager API")]
 [assembly: AssemblyCompany("Studio SSQ")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Studio SSQ - GPLv3")]
-[assembly: AssemblyVersion("1.0.0.4")]
-[assembly: AssemblyFileVersion("1.0.0.4")]
+[assembly: AssemblyVersion("1.0.0.5")]
+[assembly: AssemblyFileVersion("1.0.0.5")]
 
 namespace ZentraManager
 {
     public static class AppInfo
     {
         public const string Nome = "ZENTRA Manager API";
-        public const string Versao = "1.0.0.4";
+        public const string Versao = "1.0.0.5";
         public const string TermosVersao = "2026-12-13";
         public const string Autor = "Studio SSQ";
         public const string Identificador = "ZENTRA API";
     }
 
     public enum Idioma { Portugues = 0, Ingles = 1 }
+    public enum TemaApp { Escuro = 0, Claro = 1, Personalizado = 2 }
 
     public static class AppPaths
     {
@@ -117,6 +119,10 @@ namespace ZentraManager
         public bool CloseRouterOnExit = false; // padrao: roteador tem vida propria e sobrevive ao fechamento do app
         public bool KeepInTray = false;         // opt-in: X minimiza para a bandeja em vez de fechar
         public bool StartWithWindows = false;   // opt-in: cria atalho de inicializacao na pasta Startup
+        public TemaApp Theme = TemaApp.Escuro;  // padrao de fabrica: escuro, inclusive sem a chave no JSON
+        public string ThemeCustomBackground = "#1E1E1E";
+        public string ThemeCustomText = "#E6E6E6";
+        public string ThemeCustomAccent = "#2563EB";
 
         public static AppSettings Load()
         {
@@ -142,6 +148,16 @@ namespace ZentraManager
                         if (d.ContainsKey("close_router_on_exit")) s.CloseRouterOnExit = Bool(d["close_router_on_exit"]);
                         if (d.ContainsKey("keep_in_tray")) s.KeepInTray = Bool(d["keep_in_tray"]);
                         if (d.ContainsKey("start_with_windows")) s.StartWithWindows = Bool(d["start_with_windows"]);
+                        if (d.ContainsKey("theme"))
+                        {
+                            string theme = Convert.ToString(d["theme"]);
+                            if (string.Equals(theme, "light", StringComparison.OrdinalIgnoreCase)) s.Theme = TemaApp.Claro;
+                            else if (string.Equals(theme, "custom", StringComparison.OrdinalIgnoreCase)) s.Theme = TemaApp.Personalizado;
+                            else s.Theme = TemaApp.Escuro;
+                        }
+                        if (d.ContainsKey("theme_custom_background") && !string.IsNullOrWhiteSpace(Convert.ToString(d["theme_custom_background"]))) s.ThemeCustomBackground = Convert.ToString(d["theme_custom_background"]);
+                        if (d.ContainsKey("theme_custom_text") && !string.IsNullOrWhiteSpace(Convert.ToString(d["theme_custom_text"]))) s.ThemeCustomText = Convert.ToString(d["theme_custom_text"]);
+                        if (d.ContainsKey("theme_custom_accent") && !string.IsNullOrWhiteSpace(Convert.ToString(d["theme_custom_accent"]))) s.ThemeCustomAccent = Convert.ToString(d["theme_custom_accent"]);
                     }
                 }
             }
@@ -177,6 +193,10 @@ namespace ZentraManager
             d["close_router_on_exit"] = CloseRouterOnExit;
             d["keep_in_tray"] = KeepInTray;
             d["start_with_windows"] = StartWithWindows;
+            d["theme"] = Theme == TemaApp.Claro ? "light" : Theme == TemaApp.Personalizado ? "custom" : "dark";
+            d["theme_custom_background"] = string.IsNullOrWhiteSpace(ThemeCustomBackground) ? "#1E1E1E" : ThemeCustomBackground;
+            d["theme_custom_text"] = string.IsNullOrWhiteSpace(ThemeCustomText) ? "#E6E6E6" : ThemeCustomText;
+            d["theme_custom_accent"] = string.IsNullOrWhiteSpace(ThemeCustomAccent) ? "#2563EB" : ThemeCustomAccent;
             string json = new JavaScriptSerializer().Serialize(d);
             AtomicWrite(AppPaths.SettingsFile, json);
         }
@@ -362,13 +382,190 @@ namespace ZentraManager
         }
     }
 
-    public static class Ui
+    // Paleta da interface: escura (padrao), clara e personalizada.
+    public static partial class Ui
     {
-        public static readonly Color Ink = Color.FromArgb(28, 32, 38);
-        public static readonly Color Muted = Color.FromArgb(100, 108, 120);
-        public static readonly Color Blue = Color.FromArgb(37, 99, 235);
-        public static readonly Color Border = Color.FromArgb(205, 210, 220);
-        public static readonly Color Background = Color.FromArgb(246, 247, 249);
+        private static Color cInk = Color.FromArgb(230, 230, 230);
+        private static Color cMuted = Color.FromArgb(166, 173, 187);
+        private static Color cBlue = Color.FromArgb(37, 99, 235);
+        private static Color cOnAccent = Color.FromArgb(245, 248, 255);
+        private static Color cBorder = Color.FromArgb(60, 63, 70);
+        private static Color cBackground = Color.FromArgb(30, 30, 30);
+        private static Color cPanel = Color.FromArgb(37, 37, 38);
+        private static Color cField = Color.FromArgb(45, 45, 48);
+        private static Color cLink = Color.FromArgb(138, 180, 248);
+        private static Color cSuccess = Color.FromArgb(74, 222, 128);
+        private static Color cError = Color.FromArgb(248, 113, 113);
+        private static Color cWarning = Color.FromArgb(242, 184, 75);
+        private static Color cSelection = Color.FromArgb(38, 79, 120);
+        private static Color cAltRow = Color.FromArgb(35, 35, 37);
+        private static Color cGridHeader = Color.FromArgb(42, 42, 44);
+        private static Color cGridLine = Color.FromArgb(51, 54, 60);
+        private static bool darkMode = true;
+
+        public static Color Ink { get { return cInk; } }
+        public static Color Muted { get { return cMuted; } }
+        public static Color Blue { get { return cBlue; } }
+        public static Color OnAccent { get { return cOnAccent; } }
+        public static Color Border { get { return cBorder; } }
+        public static Color Background { get { return cBackground; } }
+        public static Color Panel { get { return cPanel; } }
+        public static Color Field { get { return cField; } }
+        public static Color Link { get { return cLink; } }
+        public static Color Success { get { return cSuccess; } }
+        public static Color Error { get { return cError; } }
+        public static Color Warning { get { return cWarning; } }
+        public static Color Selection { get { return cSelection; } }
+        public static Color AltRow { get { return cAltRow; } }
+        public static Color GridHeader { get { return cGridHeader; } }
+        public static Color GridLine { get { return cGridLine; } }
+        public static bool DarkMode { get { return darkMode; } }
+
+        public const string DefaultCustomBackground = "#1E1E1E";
+        public const string DefaultCustomText = "#E6E6E6";
+        public const string DefaultCustomAccent = "#2563EB";
+
+        public static void ApplySettingsTheme()
+        {
+            AppSettings s = AppSettings.Current ?? new AppSettings();
+            SetTheme(s.Theme, s.ThemeCustomBackground, s.ThemeCustomText, s.ThemeCustomAccent);
+        }
+
+        public static void SetTheme(TemaApp theme, string bgHex, string textHex, string accentHex)
+        {
+            if (theme == TemaApp.Claro) { SetLight(); return; }
+            if (theme == TemaApp.Personalizado)
+            {
+                Color bg, ink, accent;
+                if (!TryParseHex(bgHex, out bg)) bg = ParseFallback(DefaultCustomBackground);
+                if (!TryParseHex(textHex, out ink)) ink = ParseFallback(DefaultCustomText);
+                if (!TryParseHex(accentHex, out accent)) accent = ParseFallback(DefaultCustomAccent);
+                darkMode = RelativeLuminance(bg) < 0.30;
+                cBackground = bg; cInk = ink; cBlue = accent;
+                cPanel = Mix(bg, Color.FromArgb(255, 255, 255), darkMode ? 0.06 : 0.55);
+                cField = Mix(bg, Color.FromArgb(255, 255, 255), darkMode ? 0.11 : 0.65);
+                cMuted = Mix(ink, bg, 0.36);
+                cBorder = Mix(bg, ink, darkMode ? 0.20 : 0.18);
+                cOnAccent = TextOnAccent(accent);
+                cSuccess = darkMode ? Color.FromArgb(74, 222, 128) : Color.FromArgb(27, 127, 59);
+                cError = darkMode ? Color.FromArgb(248, 113, 113) : Color.FromArgb(180, 35, 24);
+                cWarning = darkMode ? Color.FromArgb(242, 184, 75) : Color.FromArgb(122, 79, 0);
+                cLink = darkMode ? Color.FromArgb(138, 180, 248) : accent;
+                cSelection = Mix(accent, bg, darkMode ? 0.55 : 0.80);
+                cAltRow = Mix(cPanel, bg, 0.5);
+                cGridHeader = Mix(cPanel, ink, 0.04);
+                cGridLine = Mix(cPanel, ink, darkMode ? 0.16 : 0.10);
+                return;
+            }
+            SetDark();
+        }
+
+        private static void SetDark()
+        {
+            darkMode = true;
+            cBackground = Color.FromArgb(30, 30, 30);
+            cPanel = Color.FromArgb(37, 37, 38);
+            cField = Color.FromArgb(45, 45, 48);
+            cInk = Color.FromArgb(230, 230, 230);
+            cMuted = Color.FromArgb(166, 173, 187);
+            cBlue = Color.FromArgb(37, 99, 235);
+            cOnAccent = Color.FromArgb(245, 248, 255);
+            cLink = Color.FromArgb(138, 180, 248);
+            cBorder = Color.FromArgb(60, 63, 70);
+            cSuccess = Color.FromArgb(74, 222, 128);
+            cError = Color.FromArgb(248, 113, 113);
+            cWarning = Color.FromArgb(242, 184, 75);
+            cSelection = Color.FromArgb(38, 79, 120);
+            cAltRow = Color.FromArgb(35, 35, 37);
+            cGridHeader = Color.FromArgb(42, 42, 44);
+            cGridLine = Color.FromArgb(51, 54, 60);
+        }
+
+        private static void SetLight()
+        {
+            darkMode = false;
+            cBackground = Color.FromArgb(246, 247, 249);
+            cPanel = Color.FromArgb(252, 252, 253);
+            cField = Color.FromArgb(253, 253, 254);
+            cInk = Color.FromArgb(28, 32, 38);
+            cMuted = Color.FromArgb(91, 100, 114);
+            cBlue = Color.FromArgb(37, 99, 235);
+            cOnAccent = Color.FromArgb(245, 248, 255);
+            cLink = Color.FromArgb(37, 99, 235);
+            cBorder = Color.FromArgb(205, 210, 220);
+            cSuccess = Color.FromArgb(27, 127, 59);
+            cError = Color.FromArgb(180, 35, 24);
+            cWarning = Color.FromArgb(122, 79, 0);
+            cSelection = Color.FromArgb(226, 236, 254);
+            cAltRow = Color.FromArgb(243, 245, 248);
+            cGridHeader = Color.FromArgb(248, 249, 251);
+            cGridLine = Color.FromArgb(232, 235, 240);
+        }
+
+        private static Color ParseFallback(string hex)
+        {
+            Color c;
+            return TryParseHex(hex, out c) ? c : Color.FromArgb(30, 30, 30);
+        }
+
+        public static bool TryParseHex(string value, out Color color)
+        {
+            color = Color.Empty;
+            if (string.IsNullOrEmpty(value)) return false;
+            string s = value.Trim();
+            if (s.StartsWith("#", StringComparison.Ordinal)) s = s.Substring(1);
+            if (s.Length != 6) return false;
+            int r, g, b;
+            NumberStyles style = NumberStyles.HexNumber;
+            CultureInfo culture = CultureInfo.InvariantCulture;
+            if (!int.TryParse(s.Substring(0, 2), style, culture, out r)) return false;
+            if (!int.TryParse(s.Substring(2, 2), style, culture, out g)) return false;
+            if (!int.TryParse(s.Substring(4, 2), style, culture, out b)) return false;
+            color = Color.FromArgb(r, g, b);
+            return true;
+        }
+
+        public static string ToHex(Color c)
+        {
+            return "#" + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2");
+        }
+
+        public static Color Mix(Color a, Color b, double ratioB)
+        {
+            if (ratioB < 0) ratioB = 0;
+            if (ratioB > 1) ratioB = 1;
+            return Color.FromArgb(
+                (int)Math.Round(a.R + (b.R - a.R) * ratioB),
+                (int)Math.Round(a.G + (b.G - a.G) * ratioB),
+                (int)Math.Round(a.B + (b.B - a.B) * ratioB));
+        }
+
+        private static double Channel(int value)
+        {
+            double c = value / 255.0;
+            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        public static double RelativeLuminance(Color c)
+        {
+            return 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
+        }
+
+        public static double ContrastRatio(Color a, Color b)
+        {
+            double la = RelativeLuminance(a);
+            double lb = RelativeLuminance(b);
+            double hi = Math.Max(la, lb);
+            double lo = Math.Min(la, lb);
+            return (hi + 0.05) / (lo + 0.05);
+        }
+
+        public static Color TextOnAccent(Color accent)
+        {
+            Color light = Color.FromArgb(245, 248, 255);
+            Color dark = Color.FromArgb(20, 24, 30);
+            return ContrastRatio(light, accent) >= ContrastRatio(dark, accent) ? light : dark;
+        }
 
         public static Button Button(string text, bool primary, int width)
         {
@@ -377,8 +574,8 @@ namespace ZentraManager
             b.Width = width;
             b.Height = 31;
             b.FlatStyle = FlatStyle.Flat;
-            b.BackColor = primary ? Blue : Color.White;
-            b.ForeColor = primary ? Color.White : Ink;
+            b.BackColor = primary ? Blue : Panel;
+            b.ForeColor = primary ? OnAccent : Ink;
             b.FlatAppearance.BorderColor = primary ? Blue : Border;
             b.Margin = new Padding(6, 4, 0, 4);
             return b;
@@ -389,6 +586,8 @@ namespace ZentraManager
             TextBox t = new TextBox();
             t.BorderStyle = BorderStyle.FixedSingle;
             t.UseSystemPasswordChar = password;
+            t.BackColor = Field;
+            t.ForeColor = Ink;
             return t;
         }
 
