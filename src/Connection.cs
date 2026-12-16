@@ -201,33 +201,12 @@ namespace ZentraManager
     {
         public static string DefaultConfigPath()
         {
-            string custom = Environment.GetEnvironmentVariable("ZENTRA_OPENCODE_CONFIG", EnvironmentVariableTarget.Process);
-            if (!string.IsNullOrEmpty(custom)) return custom;
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "opencode", "opencode.json");
+            return OpenCodeAdapter.DefaultConfigPath();
         }
 
         public static string DefaultBackupRoot()
         {
-            string custom = Environment.GetEnvironmentVariable("ZENTRA_BACKUP_ROOT", EnvironmentVariableTarget.Process);
-            if (!string.IsNullOrEmpty(custom)) return custom;
-            try
-            {
-                DirectoryInfo dir = new DirectoryInfo(AppPaths.BaseDir);
-                for (int i = 0; i < 5 && dir != null; i++)
-                {
-                    if (Directory.Exists(Path.Combine(dir.FullName, "00_SECRETARIA")))
-                        return Path.Combine(dir.FullName, "00_SECRETARIA", "Backups");
-                    dir = dir.Parent;
-                }
-            }
-            catch { }
-            return Path.Combine(AppPaths.Root, "backups");
-        }
-
-        private static string Cap(string value)
-        {
-            if (string.IsNullOrEmpty(value)) return value;
-            return char.ToUpperInvariant(value[0]) + value.Substring(1);
+            return OpenCodeAdapter.DefaultBackupRoot();
         }
 
         public static OpenCodeSyncResult Sync(ConfigStore cfg, string configPath, string backupRoot)
@@ -241,69 +220,30 @@ namespace ZentraManager
             OpenCodeSyncResult result = new OpenCodeSyncResult();
             try
             {
-                if (cfg == null || cfg.Cadeia == null || cfg.Cadeia.Count == 0)
-                    throw new InvalidDataException("no providers configured");
-                if (string.IsNullOrEmpty(configPath)) throw new ArgumentException("opencode path is empty");
-
-                Dictionary<string, object> root = new Dictionary<string, object>();
-                if (File.Exists(configPath))
+                OpenCodeAdapter adapter = new OpenCodeAdapter();
+                IntegrationPlan plan = adapter.BuildPlan(cfg, configPath, force);
+                if (plan.HasErrors)
                 {
-                    string raw = File.ReadAllText(configPath, Encoding.UTF8);
-                    Dictionary<string, object> parsed;
-                    try { parsed = new JavaScriptSerializer().DeserializeObject(raw) as Dictionary<string, object>; }
-                    catch (Exception ex) { throw new InvalidDataException("invalid JSON: " + ex.Message); }
-                    if (parsed == null) throw new InvalidDataException("invalid JSON: root must be an object");
-                    root = parsed;
+                    result.Ok = false;
+                    result.Message = plan.ErrorMessage;
+                    return result;
                 }
-
-                Dictionary<string, object> providerMap = root.ContainsKey("provider") ? root["provider"] as Dictionary<string, object> : null;
-                if (providerMap == null) { providerMap = new Dictionary<string, object>(); root["provider"] = providerMap; }
-                Dictionary<string, object> zentra = providerMap.ContainsKey("zentra") ? providerMap["zentra"] as Dictionary<string, object> : null;
-                if (zentra == null) { zentra = new Dictionary<string, object>(); providerMap["zentra"] = zentra; }
-                if (!zentra.ContainsKey("npm")) zentra["npm"] = "@ai-sdk/openai-compatible";
-                if (!zentra.ContainsKey("name")) zentra["name"] = "ZENTRA Manager";
-                Dictionary<string, object> options = zentra.ContainsKey("options") ? zentra["options"] as Dictionary<string, object> : null;
-                if (options == null) { options = new Dictionary<string, object>(); zentra["options"] = options; }
-                string expectedBaseUrl = "http://127.0.0.1:" + cfg.Porta + "/v1";
-                if (force)
+                adapter.Apply(plan, backupRoot);
+                if (plan.HasErrors)
                 {
-                    options["baseURL"] = expectedBaseUrl;
-                    string routerToken = AppPaths.ReadRouterToken();
-                    options["apiKey"] = routerToken.Length > 0 ? routerToken : "local";
+                    result.Ok = false;
+                    result.Message = plan.ErrorMessage;
+                    return result;
                 }
-                else
-                {
-                    if (!options.ContainsKey("baseURL")) options["baseURL"] = expectedBaseUrl;
-                    if (!options.ContainsKey("apiKey")) options["apiKey"] = "local";
-                }
-
-                Dictionary<string, object> models = new Dictionary<string, object>();
-                Dictionary<string, object> auto = new Dictionary<string, object>();
-                auto["name"] = "Auto (roteador ZENTRA)";
-                models["auto"] = auto;
-                foreach (Provider p in cfg.Cadeia)
-                {
-                    if (p == null || string.IsNullOrWhiteSpace(p.Id)) continue;
-                    Dictionary<string, object> entry = new Dictionary<string, object>();
-                    entry["name"] = Cap(p.Id) + " (via ZENTRA)";
-                    models[p.Id] = entry;
-                }
-                zentra["models"] = models;
-
-                string json = new JavaScriptSerializer().Serialize(root) + "\r\n";
-
-                if (File.Exists(configPath))
-                {
-                    string backupDir = Path.Combine(string.IsNullOrEmpty(backupRoot) ? AppPaths.Root : backupRoot,
-                        "opencode_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
-                    Directory.CreateDirectory(backupDir);
-                    File.Copy(configPath, Path.Combine(backupDir, "opencode.json"), true);
-                    result.BackupPath = backupDir;
-                }
-
-                AppSettings.AtomicWrite(configPath, json);
-                result.Ok = true; result.Count = models.Count;
-                result.Message = "updated " + models.Count + " models";
+                // Count models from the plan
+                Dictionary<string, object> parsed = new JavaScriptSerializer().DeserializeObject(plan.NewContent) as Dictionary<string, object>;
+                Dictionary<string, object> provMap = parsed != null && parsed.ContainsKey("provider") ? parsed["provider"] as Dictionary<string, object> : null;
+                Dictionary<string, object> zentra = provMap != null && provMap.ContainsKey("zentra") ? provMap["zentra"] as Dictionary<string, object> : null;
+                Dictionary<string, object> models = zentra != null && zentra.ContainsKey("models") ? zentra["models"] as Dictionary<string, object> : null;
+                result.Ok = true;
+                result.Count = models != null ? models.Count : 0;
+                result.Message = "updated " + result.Count + " models";
+                result.BackupPath = plan.BackupPath ?? "";
                 return result;
             }
             catch (Exception ex)

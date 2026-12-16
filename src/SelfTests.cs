@@ -36,6 +36,7 @@ namespace ZentraManager
                 TestSanitizerAndLogging();
                 TestRouterToken();
                 TestOpenCodeSync();
+                TestOpenCodeAdapter();
                 TestUpdatePreservation();
                 TestBridge();
                 TestRouterAutomation();
@@ -244,6 +245,38 @@ namespace ZentraManager
             Directory.Delete(root, true);
         }
 
+        private static void TestOpenCodeAdapter()
+        {
+            string root = Path.Combine(AppPaths.Root, "adapter-test");
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            Directory.CreateDirectory(root);
+            string config = Path.Combine(root, "opencode.json");
+            string backup = Path.Combine(root, "backups");
+            string original = "{\"$schema\":\"https://opencode.ai/config.json\",\"provider\":{\"zentra\":{\"npm\":\"@ai-sdk/openai-compatible\",\"name\":\"ZENTRA Manager\",\"options\":{\"baseURL\":\"http://127.0.0.1:8765/v1\",\"apiKey\":\"local\"},\"models\":{\"auto\":{\"name\":\"Auto (roteador ZENTRA)\"}},\"extra\":\"keep\"}},\"model\":\"zentra/auto\"}";
+            File.WriteAllText(config, original, new UTF8Encoding(false));
+            ConfigStore cfg = new ConfigStore();
+            cfg.Cadeia.Add(new Provider { Id = "groq", Model = "m", BaseUrl = "https://example.com", KeySource = "env:G" });
+
+            OpenCodeAdapter adapter = new OpenCodeAdapter();
+            IntegrationPlan plan = adapter.BuildPlan(cfg, config);
+            Check("adapter_buildplan_ok", !plan.HasErrors && !string.IsNullOrEmpty(plan.NewContent), "plan built without errors");
+            adapter.Apply(plan, backup);
+            Check("adapter_apply_ok", !plan.HasErrors && File.Exists(config), "apply wrote the file");
+
+            string written = File.ReadAllText(config, Encoding.UTF8);
+            Dictionary<string, object> parsed = new JavaScriptSerializer().DeserializeObject(written) as Dictionary<string, object>;
+            Dictionary<string, object> providerMap = parsed != null && parsed.ContainsKey("provider") ? parsed["provider"] as Dictionary<string, object> : null;
+            Dictionary<string, object> zentra = providerMap != null && providerMap.ContainsKey("zentra") ? providerMap["zentra"] as Dictionary<string, object> : null;
+            Dictionary<string, object> models = zentra != null && zentra.ContainsKey("models") ? zentra["models"] as Dictionary<string, object> : null;
+            Check("adapter_zentra_block", zentra != null && models != null && models.ContainsKey("auto") && models.ContainsKey("groq"), "zentra block with auto + provider models");
+            Check("adapter_preserves_rest", parsed != null && Convert.ToString(parsed["model"]) == "zentra/auto" && Convert.ToString(parsed["$schema"]) == "https://opencode.ai/config.json", "model and schema preserved");
+
+            adapter.Revert(backup);
+            string reverted = File.Exists(config) ? File.ReadAllText(config, Encoding.UTF8) : "";
+            Check("adapter_revert_restores", reverted == original, "revert restores original file");
+            Directory.Delete(root, true);
+        }
+
         private static void TestUpdatePreservation()
         {
             string root = Path.Combine(AppPaths.Root, "update-test");
@@ -424,12 +457,12 @@ namespace ZentraManager
                 Idioma oldLang = AppSettings.Current.Language;
                 AppSettings.Current.Language = Idioma.Portugues;
                 bool ptWarn = I18n.T("repair_act_changeport_confirm", 9001, 9000).IndexOf("deixarão de conectar", StringComparison.OrdinalIgnoreCase) >= 0
-                    && I18n.T("repair_act_resync_confirm").IndexOf("opencode.json", StringComparison.OrdinalIgnoreCase) >= 0
-                    && I18n.T("repair_act_token_confirm").IndexOf("opencode.json", StringComparison.OrdinalIgnoreCase) >= 0;
+                    && I18n.T("repair_act_resync_confirm").IndexOf("arquivo de configuração do cliente", StringComparison.OrdinalIgnoreCase) >= 0
+                    && I18n.T("repair_act_token_confirm").IndexOf("arquivo de configuração do cliente", StringComparison.OrdinalIgnoreCase) >= 0;
                 AppSettings.Current.Language = Idioma.Ingles;
                 bool enWarn = I18n.T("repair_act_changeport_confirm", 9001, 9000).IndexOf("will stop connecting", StringComparison.OrdinalIgnoreCase) >= 0
-                    && I18n.T("repair_act_resync_confirm").IndexOf("opencode.json", StringComparison.OrdinalIgnoreCase) >= 0
-                    && I18n.T("repair_act_token_confirm").IndexOf("opencode.json", StringComparison.OrdinalIgnoreCase) >= 0;
+                    && I18n.T("repair_act_resync_confirm").IndexOf("configuration file", StringComparison.OrdinalIgnoreCase) >= 0
+                    && I18n.T("repair_act_token_confirm").IndexOf("configuration file", StringComparison.OrdinalIgnoreCase) >= 0;
                 AppSettings.Current.Language = oldLang;
                 Check("repair_confirm_warnings", ptWarn && enWarn, "port change warns other clients stop connecting; token/resync warn about token in opencode.json (PT and EN)");
 
