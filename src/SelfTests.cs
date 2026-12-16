@@ -37,6 +37,7 @@ namespace ZentraManager
                 TestRouterToken();
                 TestOpenCodeSync();
                 TestOpenCodeAdapter();
+                TestCapabilitiesChains();
                 TestUpdatePreservation();
                 TestBridge();
                 TestRouterAutomation();
@@ -275,6 +276,74 @@ namespace ZentraManager
             string reverted = File.Exists(config) ? File.ReadAllText(config, Encoding.UTF8) : "";
             Check("adapter_revert_restores", reverted == original, "revert restores original file");
             Directory.Delete(root, true);
+        }
+
+        private static bool HasModality(Dictionary<string, object> entry, string kind)
+        {
+            if (entry == null || !entry.ContainsKey("modalities")) return false;
+            Dictionary<string, object> mod = entry["modalities"] as Dictionary<string, object>;
+            if (mod == null || !mod.ContainsKey("input")) return false;
+            object[] arr = mod["input"] as object[];
+            if (arr == null) return false;
+            foreach (object o in arr) if (Convert.ToString(o) == kind) return true;
+            return false;
+        }
+
+        private static void TestCapabilitiesChains()
+        {
+            string root = Path.Combine(AppPaths.Root, "caps-test");
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            Directory.CreateDirectory(root);
+            string providers = Path.Combine(root, "providers.json");
+
+            ConfigStore a = new ConfigStore();
+            a.Caminho = providers;
+            a.Cadeia.Add(new Provider { Id = "groq", Model = "m1", BaseUrl = "https://example.com/v1/chat/completions", KeySource = "env:G", SupportsImages = false, SupportsTools = true });
+            a.Cadeia.Add(new Provider { Id = "gemini", Model = "m2", BaseUrl = "https://example.com/v1/chat/completions", KeySource = "env:G", SupportsImages = true, SupportsTools = false });
+            a.Cadeias["code"] = new List<string>(new string[] { "groq", "gemini" });
+            a.Salvar();
+            ConfigStore b = ConfigStore.Carregar(providers);
+            Check("caps_roundtrip", b.Cadeia.Count == 2 && !b.Cadeia[0].SupportsImages && b.Cadeia[0].SupportsTools && b.Cadeia[1].SupportsImages && !b.Cadeia[1].SupportsTools, "supports_images and supports_tools persisted in providers.json");
+            List<string> chain;
+            b.Cadeias.TryGetValue("code", out chain);
+            Check("chains_roundtrip", chain != null && chain.Count == 2 && chain[0] == "groq" && chain[1] == "gemini", "named chain persisted with order");
+            Check("caps_equivalent", a.Equivalent(b), "equivalent reads capabilities and chains");
+            chain.Reverse();
+            Check("caps_equivalent_diff", !a.Equivalent(b), "different chain order is not equivalent");
+
+            File.WriteAllText(providers, "{\"port\":8765,\"chain\":[{\"id\":\"groq\",\"base_url\":\"https://x/v1/chat/completions\",\"model\":\"m\",\"key_source\":\"env:G\"},{\"id\":\"gemini\",\"base_url\":\"https://x/v1/chat/completions\",\"model\":\"m\",\"key_source\":\"env:G\"}],\"disabled\":[],\"cooldown_seconds\":{},\"request_timeout_seconds\":180}", new UTF8Encoding(false));
+            ConfigStore legacy = ConfigStore.Carregar(providers);
+            Check("caps_legacy_default", legacy.Cadeia.Count == 2 && !legacy.Cadeia[0].SupportsImages && legacy.Cadeia[1].SupportsImages, "legacy providers default: only gemini is image-capable");
+
+            string config = Path.Combine(root, "opencode.json");
+            string backup = Path.Combine(root, "backups");
+            ConfigStore cfg = new ConfigStore();
+            cfg.Cadeia.Add(new Provider { Id = "groq", Model = "m1", BaseUrl = "https://example.com/v1/chat/completions", KeySource = "env:G", SupportsImages = false, SupportsTools = true });
+            cfg.Cadeia.Add(new Provider { Id = "gemini", Model = "m2", BaseUrl = "https://example.com/v1/chat/completions", KeySource = "env:G", SupportsImages = true, SupportsTools = false });
+            Dictionary<string, ModelLimit> limits = new Dictionary<string, ModelLimit>(StringComparer.OrdinalIgnoreCase);
+            limits["gemini"] = new ModelLimit { context = 131072, output = 65536 };
+            LimitsStore.Save(limits);
+            try
+            {
+                OpenCodeSyncResult r = OpenCodeSync.Sync(cfg, config, backup);
+                Dictionary<string, object> parsed = new JavaScriptSerializer().DeserializeObject(File.Exists(config) ? File.ReadAllText(config, Encoding.UTF8) : "") as Dictionary<string, object>;
+                Dictionary<string, object> providerMap = parsed != null && parsed.ContainsKey("provider") ? parsed["provider"] as Dictionary<string, object> : null;
+                Dictionary<string, object> zentra = providerMap != null && providerMap.ContainsKey("zentra") ? providerMap["zentra"] as Dictionary<string, object> : null;
+                Dictionary<string, object> models = zentra != null && zentra.ContainsKey("models") ? zentra["models"] as Dictionary<string, object> : null;
+                Dictionary<string, object> mAuto = models != null && models.ContainsKey("auto") ? models["auto"] as Dictionary<string, object> : null;
+                Dictionary<string, object> mGroq = models != null && models.ContainsKey("groq") ? models["groq"] as Dictionary<string, object> : null;
+                Dictionary<string, object> mGemini = models != null && models.ContainsKey("gemini") ? models["gemini"] as Dictionary<string, object> : null;
+                Check("opencode_modalities", r.Ok && mGemini != null && mGroq != null && HasModality(mGemini, "image") && HasModality(mAuto, "image") && !HasModality(mGroq, "image") && HasModality(mGroq, "text"), "image only on models marked image-capable; auto inherits when any provider supports images");
+                Check("opencode_attachment_flag", mGemini != null && mGroq != null && Convert.ToBoolean(mGemini["attachment"]) && !Convert.ToBoolean(mGroq["attachment"]), "attachment flag matches image capability");
+                Check("opencode_tool_call_flag", mGroq != null && mGroq.ContainsKey("tool_call") && Convert.ToBoolean(mGroq["tool_call"]) && mGemini != null && !mGemini.ContainsKey("tool_call"), "tool_call only on providers marked with tools");
+                Dictionary<string, object> lim = mGemini != null && mGemini.ContainsKey("limit") ? mGemini["limit"] as Dictionary<string, object> : null;
+                Check("opencode_limit_model", lim != null && Convert.ToInt32(lim["context"]) == 131072 && Convert.ToInt32(lim["output"]) == 65536 && mGroq != null && !mGroq.ContainsKey("limit"), "limit written only on the configured model");
+            }
+            finally
+            {
+                try { if (File.Exists(LimitsStore.FilePath)) File.Delete(LimitsStore.FilePath); } catch { }
+                try { Directory.Delete(root, true); } catch { }
+            }
         }
 
         private static void TestUpdatePreservation()

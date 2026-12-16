@@ -13,10 +13,28 @@ namespace ZentraManager
         public string BaseUrl = "";
         public string Model = "";
         public string KeySource = "";
+        // Capacidades declaradas do provedor. O roteador usa SupportsImages para
+        // decidir quem pode receber uma requisicao com imagem; a tela de provedores
+        // mostra as duas na coluna "Capacidades". Nada e' adivinhado em tempo de
+        // execucao: o valor gravado aqui e' o que vale.
+        public bool SupportsImages = false;
+        public bool SupportsTools = false;
 
         public Provider Copy()
         {
-            return new Provider { Id = Id, BaseUrl = BaseUrl, Model = Model, KeySource = KeySource };
+            return new Provider
+            {
+                Id = Id, BaseUrl = BaseUrl, Model = Model, KeySource = KeySource,
+                SupportsImages = SupportsImages, SupportsTools = SupportsTools
+            };
+        }
+
+        // Padrao aplicado somente quando o provedor antigo ainda nao tem o campo
+        // gravado no providers.json. Conservador de proposito: so o Gemini entra
+        // como multimodal; os demais ficam texto ate o usuario marcar na tela.
+        public static bool DefaultImages(string id)
+        {
+            return string.Equals(id, "gemini", StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -53,11 +71,20 @@ namespace ZentraManager
         public List<Provider> Desativados = new List<Provider>();
         public List<string> CooldownOrdem = new List<string>();
         public List<int> CooldownValor = new List<int>();
+        // Cadeias nomeadas por especialidade: "code" -> [groq, kilo], "music" -> [...].
+        // O cliente pede model: "code" e o roteador usa somente essa lista, na ordem.
+        public Dictionary<string, List<string>> Cadeias = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
         private static string Txt(Dictionary<string, object> d, string key)
         {
             if (d == null || !d.ContainsKey(key) || d[key] == null) return "";
             return Convert.ToString(d[key]);
+        }
+
+        private static bool Bool(Dictionary<string, object> d, string key, bool fallback)
+        {
+            if (d == null || !d.ContainsKey(key) || d[key] == null) return fallback;
+            try { return Convert.ToBoolean(d[key]); } catch { return fallback; }
         }
 
         private static List<Provider> ReadProviders(object raw)
@@ -69,15 +96,40 @@ namespace ZentraManager
             {
                 Dictionary<string, object> d = o as Dictionary<string, object>;
                 if (d == null) continue;
+                string id = Txt(d, "id");
                 list.Add(new Provider
                 {
-                    Id = Txt(d, "id"),
+                    Id = id,
                     BaseUrl = Txt(d, "base_url"),
                     Model = Txt(d, "model"),
-                    KeySource = Txt(d, "key_source")
+                    KeySource = Txt(d, "key_source"),
+                    SupportsImages = Bool(d, "supports_images", Provider.DefaultImages(id)),
+                    SupportsTools = Bool(d, "supports_tools", false)
                 });
             }
             return list;
+        }
+
+        private static Dictionary<string, List<string>> ReadChains(object raw)
+        {
+            Dictionary<string, List<string>> map = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, object> obj = raw as Dictionary<string, object>;
+            if (obj == null) return map;
+            foreach (KeyValuePair<string, object> kv in obj)
+            {
+                string name = (kv.Key ?? "").Trim().ToLowerInvariant();
+                object[] arr = kv.Value as object[];
+                if (name.Length == 0 || arr == null) continue;
+                List<string> ids = new List<string>();
+                foreach (object item in arr)
+                {
+                    if (item == null) continue;
+                    string id = Convert.ToString(item).Trim();
+                    if (id.Length > 0 && !ids.Contains(id)) ids.Add(id);
+                }
+                if (ids.Count > 0) map[name] = ids;
+            }
+            return map;
         }
 
         public static ConfigStore Carregar(string path)
@@ -93,6 +145,7 @@ namespace ZentraManager
             if (root.ContainsKey("request_timeout_seconds")) c.Timeout = Convert.ToInt32(root["request_timeout_seconds"]);
             if (root.ContainsKey("chain")) c.Cadeia = ReadProviders(root["chain"]);
             if (root.ContainsKey("disabled")) c.Desativados = ReadProviders(root["disabled"]);
+            if (root.ContainsKey("chains")) c.Cadeias = ReadChains(root["chains"]);
             if (root.ContainsKey("cooldown_seconds"))
             {
                 Dictionary<string, object> cd = root["cooldown_seconds"] as Dictionary<string, object>;
@@ -146,11 +199,39 @@ namespace ZentraManager
                     sb.Append("    { \"id\": \"").Append(Esc(p.Id)).Append("\", ");
                     sb.Append("\"base_url\": \"").Append(Esc(p.BaseUrl)).Append("\", ");
                     sb.Append("\"model\": \"").Append(Esc(p.Model)).Append("\", ");
-                    sb.Append("\"key_source\": \"").Append(Esc(p.KeySource)).Append("\" }");
+                    sb.Append("\"key_source\": \"").Append(Esc(p.KeySource)).Append("\", ");
+                    sb.Append("\"supports_images\": ").Append(p.SupportsImages ? "true" : "false").Append(", ");
+                    sb.Append("\"supports_tools\": ").Append(p.SupportsTools ? "true" : "false").Append(" }");
                     if (i < list.Count - 1) sb.Append(",");
                     sb.Append("\r\n");
                 }
                 sb.Append("  ]").Append(comma ? "," : "").Append("\r\n");
+            }
+        }
+
+        private static void WriteChains(StringBuilder sb, Dictionary<string, List<string>> map, bool comma)
+        {
+            sb.Append("  \"chains\": {");
+            if (map == null || map.Count == 0) sb.Append("}").Append(comma ? "," : "").Append("\r\n");
+            else
+            {
+                List<string> names = new List<string>(map.Keys);
+                names.Sort(StringComparer.OrdinalIgnoreCase);
+                sb.Append("\r\n");
+                for (int i = 0; i < names.Count; i++)
+                {
+                    List<string> ids = map[names[i]];
+                    sb.Append("    \"").Append(Esc(names[i])).Append("\": [");
+                    for (int j = 0; j < ids.Count; j++)
+                    {
+                        if (j > 0) sb.Append(", ");
+                        sb.Append("\"").Append(Esc(ids[j])).Append("\"");
+                    }
+                    sb.Append("]");
+                    if (i < names.Count - 1) sb.Append(",");
+                    sb.Append("\r\n");
+                }
+                sb.Append("  }").Append(comma ? "," : "").Append("\r\n");
             }
         }
 
@@ -161,6 +242,7 @@ namespace ZentraManager
             sb.Append("  \"port\": ").Append(Porta).Append(",\r\n");
             WriteList(sb, "chain", Cadeia, true);
             WriteList(sb, "disabled", Desativados, true);
+            WriteChains(sb, Cadeias, true);
             sb.Append("  \"cooldown_seconds\": {\r\n");
             for (int i = 0; i < CooldownOrdem.Count; i++)
             {
@@ -187,6 +269,23 @@ namespace ZentraManager
             if (CooldownOrdem.Count != other.CooldownOrdem.Count || CooldownValor.Count != other.CooldownValor.Count) return false;
             for (int i = 0; i < CooldownOrdem.Count; i++)
                 if (CooldownOrdem[i] != other.CooldownOrdem[i] || CooldownValor[i] != other.CooldownValor[i]) return false;
+            if (!SameChains(Cadeias, other.Cadeias)) return false;
+            return true;
+        }
+
+        private static bool SameChains(Dictionary<string, List<string>> a, Dictionary<string, List<string>> b)
+        {
+            if (a == null) a = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            if (b == null) b = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            if (a.Count != b.Count) return false;
+            foreach (KeyValuePair<string, List<string>> kv in a)
+            {
+                List<string> other;
+                if (!b.TryGetValue(kv.Key, out other)) return false;
+                if (other == null || other.Count != kv.Value.Count) return false;
+                for (int i = 0; i < kv.Value.Count; i++)
+                    if (!string.Equals(kv.Value[i], other[i], StringComparison.OrdinalIgnoreCase)) return false;
+            }
             return true;
         }
 
@@ -194,7 +293,8 @@ namespace ZentraManager
         {
             if (a.Count != b.Count) return false;
             for (int i = 0; i < a.Count; i++)
-                if (a[i].Id != b[i].Id || a[i].BaseUrl != b[i].BaseUrl || a[i].Model != b[i].Model || a[i].KeySource != b[i].KeySource) return false;
+                if (a[i].Id != b[i].Id || a[i].BaseUrl != b[i].BaseUrl || a[i].Model != b[i].Model || a[i].KeySource != b[i].KeySource
+                    || a[i].SupportsImages != b[i].SupportsImages || a[i].SupportsTools != b[i].SupportsTools) return false;
             return true;
         }
     }

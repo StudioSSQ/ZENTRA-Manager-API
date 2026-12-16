@@ -383,6 +383,104 @@ namespace ZentraManager
             tips.SetToolTip(connect, I18n.T("tip_connect"));
             table.Controls.Add(helpActions, 0, 15);
 
+            GroupBox chainsBox = new ThemedGroupBox { Text = I18n.T("chains_title"), Dock = DockStyle.Top, Height = 220, Padding = new Padding(12), Margin = new Padding(0, 8, 0, 8) };
+            TableLayoutPanel chainsTable = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
+            chainsTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
+            chainsTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
+            chainsTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            chainsTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            chainsBox.Controls.Add(chainsTable);
+            ListBox lstChains = new ListBox { Name = "lstChains", Dock = DockStyle.Fill, IntegralHeight = false };
+            CheckedListBox clbProviders = new CheckedListBox { Name = "clbChainProviders", Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false };
+            chainsTable.Controls.Add(lstChains, 0, 0);
+            chainsTable.Controls.Add(clbProviders, 1, 0);
+            FlowLayoutPanel chainsBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 8, 0, 0) };
+            TextBox txtChainName = Ui.TextBox(false); txtChainName.Name = "txtChainName"; txtChainName.Width = 150;
+            Button btnChainNew = Ui.Button(I18n.T("chains_new"), false, 80); btnChainNew.Name = "btnChainNew";
+            Button btnChainSave = Ui.Button(I18n.T("chains_save"), true, 140); btnChainSave.Name = "btnChainSave";
+            Button btnChainRemove = Ui.Button(I18n.T("chains_remove"), false, 100); btnChainRemove.Name = "btnChainRemove";
+            chainsBar.Controls.Add(txtChainName); chainsBar.Controls.Add(btnChainNew); chainsBar.Controls.Add(btnChainSave); chainsBar.Controls.Add(btnChainRemove);
+            chainsTable.Controls.Add(chainsBar, 0, 1);
+            chainsTable.SetColumnSpan(chainsBar, 2);
+            table.Controls.Add(chainsBox, 0, 16);
+            Label chainsHelp = new Label { Text = I18n.T("chains_help"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 8) };
+            table.Controls.Add(chainsHelp, 0, 17);
+
+            foreach (Provider cp in cfg.Cadeia) if (cp != null && !string.IsNullOrWhiteSpace(cp.Id)) clbProviders.Items.Add(cp.Id);
+            Action refreshChainList = delegate
+            {
+                string selected = lstChains.SelectedItem as string;
+                lstChains.Items.Clear();
+                List<string> names = new List<string>(cfg.Cadeias.Keys);
+                names.Sort(StringComparer.OrdinalIgnoreCase);
+                foreach (string n in names) lstChains.Items.Add(n);
+                if (selected != null && lstChains.Items.Contains(selected)) lstChains.SelectedItem = selected;
+            };
+            Action clearChainChecks = delegate
+            {
+                for (int i = 0; i < clbProviders.Items.Count; i++) clbProviders.SetItemChecked(i, false);
+            };
+            refreshChainList();
+            lstChains.SelectedIndexChanged += delegate
+            {
+                clearChainChecks();
+                string name = lstChains.SelectedItem as string;
+                if (string.IsNullOrEmpty(name)) return;
+                txtChainName.Text = name;
+                List<string> ids;
+                if (!cfg.Cadeias.TryGetValue(name, out ids) || ids == null) return;
+                for (int i = 0; i < clbProviders.Items.Count; i++)
+                {
+                    string id = Convert.ToString(clbProviders.Items[i]);
+                    clbProviders.SetItemChecked(i, ids.Contains(id));
+                }
+            };
+            btnChainNew.Click += delegate
+            {
+                lstChains.SelectedIndex = -1;
+                txtChainName.Text = "";
+                clearChainChecks();
+                txtChainName.Focus();
+            };
+            btnChainSave.Click += delegate
+            {
+                string name = (txtChainName.Text ?? "").Trim().ToLowerInvariant();
+                if (name.Length == 0 || !System.Text.RegularExpressions.Regex.IsMatch(name, "^[a-z0-9_-]{1,32}$"))
+                {
+                    UiMessageBox.Show(this, I18n.T("chains_invalid_name"), I18n.T("chains_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                List<string> ids = new List<string>();
+                foreach (object item in clbProviders.CheckedItems)
+                {
+                    string id = Convert.ToString(item);
+                    if (id.Length > 0 && !ids.Contains(id)) ids.Add(id);
+                }
+                if (ids.Count == 0)
+                {
+                    UiMessageBox.Show(this, I18n.T("chains_no_providers"), I18n.T("chains_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                SaveChain(cfg, name, ids);
+                refreshChainList();
+                lstChains.SelectedItem = name;
+                UiMessageBox.Show(this, I18n.T("chains_saved") + "  model: " + name, I18n.T("chains_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
+            btnChainRemove.Click += delegate
+            {
+                string name = lstChains.SelectedItem as string;
+                if (string.IsNullOrEmpty(name))
+                {
+                    UiMessageBox.Show(this, I18n.T("chains_select"), I18n.T("chains_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                RemoveChain(cfg, name);
+                refreshChainList();
+                txtChainName.Text = "";
+                clearChainChecks();
+                UiMessageBox.Show(this, I18n.T("chains_removed"), I18n.T("chains_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
+
             List<IntegrationRow> rows = new List<IntegrationRow>();
             rows.Add(new IntegrationRow { Id = "opencode", Name = "OpenCode", Adapter = new OpenCodeAdapter(), Path = OpenCodeAdapter.DefaultConfigPath() });
             rows.Add(new IntegrationRow { Id = "goose", Name = "Goose", Adapter = new GooseAdapter(), Path = GooseAdapter.DefaultConfigPath() });
@@ -660,6 +758,27 @@ namespace ZentraManager
             public string Name;
             public IIntegrationAdapter Adapter;
             public string Path;
+        }
+
+        // Grava a cadeia nomeada em providers.json (recarrega do disco para nao
+        // levar junto edicoes pendentes da tela principal) e espelha na copia em
+        // memoria usada por esta janela.
+        private static void SaveChain(ConfigStore memory, string name, List<string> ids)
+        {
+            ConfigStore disk = ConfigStore.Carregar(AppPaths.ProvidersFile);
+            disk.Cadeias[name] = new List<string>(ids);
+            disk.Salvar();
+            memory.Cadeias[name] = new List<string>(ids);
+            Diagnostics.Record("settings", "chain_saved", "name=" + name + "; providers=" + string.Join(",", ids.ToArray()));
+        }
+
+        private static void RemoveChain(ConfigStore memory, string name)
+        {
+            ConfigStore disk = ConfigStore.Carregar(AppPaths.ProvidersFile);
+            disk.Cadeias.Remove(name);
+            disk.Salvar();
+            memory.Cadeias.Remove(name);
+            Diagnostics.Record("settings", "chain_removed", "name=" + name);
         }
 
         private void SyncOpenCode()

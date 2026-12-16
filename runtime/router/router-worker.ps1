@@ -58,6 +58,8 @@ try {
 
     $body = Read-RequestBody $ctx
     $alias = Split-ModelFromBody $body
+    # Cliente pode mandar "zentra/code"; a parte depois do provedor e' o alias.
+    if ($alias -match '^zentra/(.+)$') { $alias = $Matches[1] }
     $stream = $body -match '"stream"\s*:\s*true'
 
     $faltas = New-Object System.Collections.ArrayList

@@ -358,6 +358,30 @@ namespace ZentraManager
             Add("integration_limits_saved", "Limites salvos.", "Limits saved.");
             Add("integration_limits_exceeds", "O valor excede o limite real do provedor ({0} tokens).", "The value exceeds the provider's real limit ({0} tokens).");
             Add("show_tooltips", "Mostrar dicas ao passar o mouse", "Show hover tips");
+            Add("col_capabilities", "Capacidades", "Capabilities");
+            Add("cap_text", "Texto", "Text");
+            Add("cap_image", "Imagem", "Image");
+            Add("cap_tools", "Ferramentas", "Tools");
+            Add("tip_capabilities_plain", "Este provedor responde só texto. Para aceitar imagens, marque 'Aceita imagens' ao editar o provedor e sincronize o OpenCode.", "This provider answers text only. To accept images, check 'Accepts images' when editing the provider and sync OpenCode.");
+            Add("tip_capabilities_vision", "Este provedor aceita imagens. O roteador só o escolhe quando a mensagem contém imagem.", "This provider accepts images. The router only picks it when the message contains an image.");
+            Add("provider_capabilities", "Capacidades", "Capabilities");
+            Add("provider_images", "Aceita imagens", "Accepts images");
+            Add("provider_tools", "Aceita ferramentas", "Accepts tools");
+            Add("tip_provider_capabilities", "Marque o que o modelo escolhido realmente aceita. Imagem faz o roteador pular provedores sem visão e o sync do OpenCode liberar o anexo.", "Check what the chosen model truly accepts. Image makes the router skip non-vision providers and the OpenCode sync allow attachments.");
+            Add("provider_key_invalid", "Chave rejeitada pelo provedor (HTTP {0}). Gere uma nova chave no painel do provedor e salve aqui.", "Key rejected by the provider (HTTP {0}). Generate a new key in the provider panel and save it here.");
+            Add("chains_title", "Cadeias por especialidade (roteamento por assunto)", "Specialty chains (routing by topic)");
+            Add("chains_providers", "Provedores desta cadeia (a ordem da lista é a ordem de tentativa)", "Providers in this chain (list order is the attempt order)");
+            Add("chains_name_label", "Nome (ex.: code, music, redacao):", "Name (e.g. code, music, writing):");
+            Add("chains_new", "Nova", "New");
+            Add("chains_save", "Salvar cadeia", "Save chain");
+            Add("chains_remove", "Remover", "Remove");
+            Add("chains_help", "Peça model: <nome da cadeia> no cliente. Para uso normal, use model: auto (cadeia padrão).", "Request model: <chain name> in the client. For normal use, use model: auto (default chain).");
+            Add("chains_saved", "Cadeia salva.", "Chain saved.");
+            Add("chains_removed", "Cadeia removida.", "Chain removed.");
+            Add("chains_invalid_name", "Use apenas letras minúsculas, números, hífen e sublinhado no nome da cadeia.", "Use only lowercase letters, digits, hyphen and underscore in the chain name.");
+            Add("chains_no_providers", "Marque pelo menos um provedor para a cadeia.", "Check at least one provider for the chain.");
+            Add("chains_select", "Selecione uma cadeia ou crie uma nova.", "Select a chain or create a new one.");
+            Add("chains_exist", "Já existe uma cadeia com esse nome.", "A chain with that name already exists.");
         }
 
         private static void Add(string key, string pt, string en)

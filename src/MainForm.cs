@@ -133,6 +133,7 @@ namespace ZentraManager
             grid.DefaultCellStyle.SelectionForeColor = Ui.Ink;
             AddColumn("", 34); AddColumn(I18n.T("col_provider"), 105); AddColumn(I18n.T("col_model"), 205);
             AddColumn(I18n.T("col_server"), 170); AddColumn(I18n.T("col_key"), 100); AddColumn(I18n.T("col_status"), 105);
+            AddColumn(I18n.T("col_capabilities"), 190);
             grid.SelectionChanged += delegate { UpdateButtons(); };
             grid.CellDoubleClick += delegate(object s, DataGridViewCellEventArgs e) { if (e.RowIndex >= 0) EditProvider(); };
             Panel gridHost = new Panel { Name = "panelGrid", Dock = DockStyle.Fill, Padding = new Padding(1), BackColor = Ui.Panel, Margin = new Padding(0) };
@@ -190,8 +191,9 @@ namespace ZentraManager
             {
                 Provider p = cfg.Cadeia[i];
                 string state = health.ContainsKey(p.Id) ? health[p.Id] : I18n.T("not_checked");
-                int index = grid.Rows.Add((i + 1).ToString(), p.Id, p.Model, Diagnostics.SafeHost(p.BaseUrl), KeyStatus(p), state);
+                int index = grid.Rows.Add((i + 1).ToString(), p.Id, p.Model, Diagnostics.SafeHost(p.BaseUrl), KeyStatus(p), state, CapabilitiesText(p));
                 grid.Rows[index].Tag = p;
+                grid.Rows[index].Cells[6].ToolTipText = CapabilitiesTooltip(p);
             }
             if (grid.Rows.Count > 0) { grid.Rows[0].Selected = true; grid.CurrentCell = grid.Rows[0].Cells[0]; }
             UpdateButtons(); UpdateTitle();
@@ -202,6 +204,24 @@ namespace ZentraManager
             if (string.IsNullOrEmpty(p.KeySource)) return I18n.T("key_none");
             if (p.KeySource == "kilo") return I18n.T("key_kilo");
             return string.IsNullOrEmpty(ApiProbe.LerChave(p.KeySource)) ? I18n.T("key_missing") : I18n.T("key_configured");
+        }
+
+        // Coluna Capacidades: lista simples do que o provedor aceita. O texto
+        // "Texto" e' sempre verdadeiro; imagem e ferramentas vem dos campos
+        // declarados no provedor (marcados na tela de edicao).
+        private static string CapabilitiesText(Provider p)
+        {
+            List<string> parts = new List<string>();
+            parts.Add(I18n.T("cap_text"));
+            if (p.SupportsImages) parts.Add(I18n.T("cap_image"));
+            if (p.SupportsTools) parts.Add(I18n.T("cap_tools"));
+            return string.Join(", ", parts.ToArray());
+        }
+
+        private static string CapabilitiesTooltip(Provider p)
+        {
+            if (!p.SupportsImages) return I18n.T("tip_capabilities_plain");
+            return I18n.T("tip_capabilities_vision");
         }
 
         private void UpdateTitle()

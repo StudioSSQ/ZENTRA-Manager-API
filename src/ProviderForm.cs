@@ -19,6 +19,8 @@ namespace ZentraManager
         private readonly TextBox txtModel = Ui.TextBox(false);
         private readonly TextBox txtUrl = Ui.TextBox(false);
         private readonly TextBox txtKey = Ui.TextBox(true);
+        private readonly CheckBox chkImages = new ThemedCheckBox();
+        private readonly CheckBox chkTools = new ThemedCheckBox();
         private readonly Label lblKeyInfo = new Label();
         private readonly Label lblTest = new Label();
         private readonly Button btnModels = Ui.Button(I18n.T("browse_models"), false, 150);
@@ -32,10 +34,10 @@ namespace ZentraManager
             Text = I18n.T(existing == null ? "add_provider" : "edit_provider");
             Ui.SetIcon(this); StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
-            ClientSize = new Size(680, 510); Font = new Font("Segoe UI", 9F); BackColor = Ui.Background; Padding = new Padding(14);
+            ClientSize = new Size(680, 548); Font = new Font("Segoe UI", 9F); BackColor = Ui.Background; Padding = new Padding(14);
 
             TableLayoutPanel table = new TableLayoutPanel();
-            table.Dock = DockStyle.Top; table.AutoSize = true; table.ColumnCount = 2; table.RowCount = 7;
+            table.Dock = DockStyle.Top; table.AutoSize = true; table.ColumnCount = 2; table.RowCount = 8;
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Controls.Add(table);
@@ -56,8 +58,13 @@ namespace ZentraManager
             tips.SetToolTip(btnModels, I18n.T("tip_browse_models"));
             txtUrl.Name = "txtUrl"; AddRow(table, 4, I18n.T("api_url"), txtUrl, I18n.T("tip_url"));
             txtKey.Name = "txtKey"; AddRow(table, 5, I18n.T("api_key"), txtKey, I18n.T("tip_key"));
+            FlowLayoutPanel caps = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0, 2, 0, 0) };
+            chkImages.Name = "chkSupportsImages"; chkImages.Text = I18n.T("provider_images"); chkImages.AutoSize = true; chkImages.Margin = new Padding(0, 2, 18, 2);
+            chkTools.Name = "chkSupportsTools"; chkTools.Text = I18n.T("provider_tools"); chkTools.AutoSize = true; chkTools.Margin = new Padding(0, 2, 18, 2);
+            caps.Controls.Add(chkImages); caps.Controls.Add(chkTools);
+            AddRow(table, 6, I18n.T("provider_capabilities"), caps, I18n.T("tip_provider_capabilities"));
             lblKeyInfo.AutoSize = true; lblKeyInfo.MaximumSize = new Size(510, 0); lblKeyInfo.ForeColor = Ui.Muted;
-            table.Controls.Add(new Label(), 0, 6); table.Controls.Add(lblKeyInfo, 1, 6);
+            table.Controls.Add(new Label(), 0, 7); table.Controls.Add(lblKeyInfo, 1, 7);
 
             Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 100 };
             Controls.Add(footer);
@@ -84,6 +91,7 @@ namespace ZentraManager
             {
                 loading = true;
                 txtId.Text = existing.Id; txtModel.Text = existing.Model; txtUrl.Text = existing.BaseUrl;
+                chkImages.Checked = existing.SupportsImages; chkTools.Checked = existing.SupportsTools;
                 UpdateExistingKeyInfo(existing);
                 loading = false;
             }
@@ -146,6 +154,8 @@ namespace ZentraManager
             Preset p = cboPreset.SelectedItem as Preset;
             if (p == null || string.IsNullOrEmpty(p.Id)) { lblPresetInfo.Text = ""; return; }
             txtId.Text = p.Id; txtModel.Text = p.Model; txtUrl.Text = p.Url; lblPresetInfo.Text = p.Description; lblTest.Text = "";
+            chkImages.Checked = p.Id == "gemini";
+            chkTools.Checked = p.Id != "" && !p.NoKey;
             if (p.KiloLogin) lblKeyInfo.Text = I18n.T("key_kilo_login");
             else if (p.NoKey) lblKeyInfo.Text = I18n.T("key_not_needed");
             else lblKeyInfo.Text = I18n.T("key_paste_env", ApiProbe.EnvNamePara(p.Id));
@@ -154,6 +164,7 @@ namespace ZentraManager
         private Provider BuildProvider()
         {
             Provider p = new Provider { Id = txtId.Text.Trim(), Model = txtModel.Text.Trim(), BaseUrl = txtUrl.Text.Trim() };
+            p.SupportsImages = chkImages.Checked; p.SupportsTools = chkTools.Checked;
             Preset preset = cboPreset.SelectedItem as Preset;
             string typed = txtKey.Text.Trim();
             ChaveNova = "";

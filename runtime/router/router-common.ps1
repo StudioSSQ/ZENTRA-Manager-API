@@ -204,6 +204,24 @@ function Is-Multimodal([string]$body) {
 }
 
 function Get-ChainOrder($cfg, [string]$alias) {
+    # Cadeia nomeada por especialidade ("code", "music", ...): usa SOMENTE os
+    # provedores listados em cfg.chains.<nome>, na ordem em que foram escritos.
+    # Nao completa com o resto da cadeia: se o cliente pediu "music", apenas
+    # os provedores de musica respondem.
+    if ($alias -and $cfg.chains) {
+        $prop = $cfg.chains.PSObject.Properties[$alias]
+        if ($prop -and $prop.Value) {
+            $named = New-Object System.Collections.ArrayList
+            foreach ($wanted in @($prop.Value)) {
+                $w = [string]$wanted
+                foreach ($p in $cfg.chain) {
+                    if ([string]$p.id -eq $w) { [void]$named.Add($p) }
+                }
+            }
+            if ($named.Count -gt 0) { return $named }
+        }
+    }
+    # Se o alias for o id de um provedor, comeca nele e gira a cadeia inteira.
     $ids = @($cfg.chain | ForEach-Object { $_.id })
     $start = 0
     if ($alias -and ($ids -contains $alias)) { $start = [array]::IndexOf($ids, $alias) }
