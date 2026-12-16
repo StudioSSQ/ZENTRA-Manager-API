@@ -104,30 +104,6 @@ namespace ZentraManager
         private void BuildActions()
         {
             actionsPanel.Controls.Clear();
-            if (diag.CanChangePort)
-            {
-                int freePort = ConnectionProbe.FindFreePort(diag.Port);
-                int occupied = diag.Port;
-                if (freePort > 0)
-                {
-                    Button b = Ui.Button(I18n.T("repair_act_changeport", freePort), true, 340);
-                    b.Name = "btnRepairChangePort";
-                    b.Click += delegate
-                    {
-                        if (!Confirm("repair_act_changeport_confirm", freePort, occupied)) return;
-                        int np = repairer.ChangePortAndResync();
-                        if (np > 0)
-                        {
-                            cfg.Porta = np;
-                            lblMessage.ForeColor = Color.ForestGreen;
-                            lblMessage.Text = I18n.T("repair_done_changeport", np);
-                        }
-                        else { lblMessage.ForeColor = Color.Firebrick; lblMessage.Text = I18n.T("repair_failed", ""); }
-                        RefreshDiagnosis();
-                    };
-                    actionsPanel.Controls.Add(b);
-                }
-            }
             if (diag.CanStartRouter)
             {
                 int port = diag.Port;
@@ -190,6 +166,31 @@ namespace ZentraManager
                     RefreshDiagnosis();
                 };
                 actionsPanel.Controls.Add(b);
+            }
+            // Trocar de porta e a ultima opcao: avisa que outros programas com a porta antiga deixam de conectar.
+            if (diag.CanChangePort)
+            {
+                int freePort = ConnectionProbe.FindFreePort(diag.Port);
+                int occupied = diag.Port;
+                if (freePort > 0)
+                {
+                    Button b = Ui.Button(I18n.T("repair_act_changeport", freePort), false, 340);
+                    b.Name = "btnRepairChangePort";
+                    b.Click += delegate
+                    {
+                        if (!Confirm("repair_act_changeport_confirm", freePort, occupied)) return;
+                        int np = repairer.ChangePortAndResync();
+                        if (np > 0)
+                        {
+                            cfg.Porta = np;
+                            lblMessage.ForeColor = Color.ForestGreen;
+                            lblMessage.Text = I18n.T("repair_done_changeport", np);
+                        }
+                        else { lblMessage.ForeColor = Color.Firebrick; lblMessage.Text = I18n.T("repair_failed", ""); }
+                        RefreshDiagnosis();
+                    };
+                    actionsPanel.Controls.Add(b);
+                }
             }
             if (diag.Checks.Count > 0 && !diag.CanChangePort && !diag.CanStartRouter && !diag.CanRegenerateToken && !diag.CanResyncClient)
             {

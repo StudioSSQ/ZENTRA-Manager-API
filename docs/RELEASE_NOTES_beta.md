@@ -10,6 +10,7 @@ Esta é uma versão pública em **beta** do **ZENTRA Manager**. O aplicativo est
 - **Reparar conexão:** botão novo no rodapé e em Configurações → Diagnóstico. Verifica roteador, porta ocupada por outro programa (mostra só o nome, não encerra), resposta de `/health`, token, provedores com chave, cliente de conversa e a opção de manter o roteador sempre no ar. Cada reparo pede confirmação, guarda cópia `.bak` e pode ser desfeito.
 - **Cliente de conversa conferido de verdade:** a conexão compara a porta da URL com a porta configurada. A ressincronização forçada reescreve somente `baseURL` e `apiKey` do provedor ZENTRA; outros provedores não são alterados.
 - **Diagnóstico legível:** as verificações do reparo aparecem com ✔ ou ✖ e uma frase simples, em português e inglês.
+- **Avisos claros no reparo:** trocar de porta é a última opção e avisa que outros programas configurados com a porta antiga deixarão de conectar. A ressincronização e a chave nova avisam que o token do roteador será gravado em texto simples no `opencode.json` do cliente.
 
 ### 🆕 Novidades da versão 1.0.0.3
 

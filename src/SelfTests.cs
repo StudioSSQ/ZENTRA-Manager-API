@@ -333,11 +333,31 @@ namespace ZentraManager
                 string oc2 = File.ReadAllText(opencode, Encoding.UTF8);
                 Check("repair_resync_uses_token", token1.Length >= 32 && OpenCodeOption(oc2, "zentra", "apiKey") == token1, "opencode apiKey updated to router token without printing it");
 
-                // Reparo: token novo
+                // Reparo: token novo reinicia o roteador (novo PID) e ele aceita o token novo
+                int[] pidsBefore = ConnectionProbe.RouterPids(port, data);
                 bool regen = repairer.RegenerateTokenAndResync();
                 string token2 = AppPaths.ReadRouterToken();
+                int[] pidsAfter = ConnectionProbe.RouterPids(port, data);
+                bool restarted = pidsBefore.Length > 0 && pidsAfter.Length > 0;
+                if (restarted)
+                {
+                    foreach (int beforePid in pidsBefore) foreach (int afterPid in pidsAfter) if (beforePid == afterPid) restarted = false;
+                }
                 d = ConnectionDoctor.Diagnose(port, cfg.Caminho, data, client);
-                Check("repair_regenerate_token", regen && token2.Length >= 32 && token2 != token1 && d.TokenOk && d.HealthOk, "new token generated; router up and token valid");
+                Check("repair_regenerate_token", regen && token2.Length >= 32 && token2 != token1 && restarted && d.TokenOk && d.HealthOk && d.HttpStatus == 200, "new token generated; router restarted with new PID and accepts the new token");
+
+                // Avisos das confirmacoes: troca de porta e token no opencode.json
+                Idioma oldLang = AppSettings.Current.Language;
+                AppSettings.Current.Language = Idioma.Portugues;
+                bool ptWarn = I18n.T("repair_act_changeport_confirm", 9001, 9000).IndexOf("deixarão de conectar", StringComparison.OrdinalIgnoreCase) >= 0
+                    && I18n.T("repair_act_resync_confirm").IndexOf("opencode.json", StringComparison.OrdinalIgnoreCase) >= 0
+                    && I18n.T("repair_act_token_confirm").IndexOf("opencode.json", StringComparison.OrdinalIgnoreCase) >= 0;
+                AppSettings.Current.Language = Idioma.Ingles;
+                bool enWarn = I18n.T("repair_act_changeport_confirm", 9001, 9000).IndexOf("will stop connecting", StringComparison.OrdinalIgnoreCase) >= 0
+                    && I18n.T("repair_act_resync_confirm").IndexOf("opencode.json", StringComparison.OrdinalIgnoreCase) >= 0
+                    && I18n.T("repair_act_token_confirm").IndexOf("opencode.json", StringComparison.OrdinalIgnoreCase) >= 0;
+                AppSettings.Current.Language = oldLang;
+                Check("repair_confirm_warnings", ptWarn && enWarn, "port change warns other clients stop connecting; token/resync warn about token in opencode.json (PT and EN)");
 
                 // Reparo: porta ocupada -> troca para porta livre, atualiza config e cliente; outro programa continua
                 if (ConnectionProbe.RouterPids(port, data).Length > 0)

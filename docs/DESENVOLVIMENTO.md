@@ -20,7 +20,7 @@ ZENTRA_Manager_API\
 │  ├─ ProviderForm.cs         cadastro/edição + catálogo de modelos
 │  ├─ SettingsForm.cs         configurações e diagnóstico
 │  ├─ ConnectionForm.cs       conexão com app de conversa
-│  ├─ SelfTests.cs            52 provas automáticas
+│  ├─ SelfTests.cs            53 provas automáticas
 │  └─ router\ZentraRouter.cs  launcher do roteador (--port/--config/--data-dir)
 ├─ runtime\router\            roteador PowerShell (fonte)
 ├─ app\                       saída do build (exe, assets, terms, router)
@@ -83,7 +83,7 @@ ZENTRA_Manager_API\
 
 ## Depuração
 
-- `--selftest`: roda as 52 provas em pasta isolada e grava `selftest.txt`.
+- `--selftest`: roda as 53 provas em pasta isolada e grava `selftest.txt`.
 - `--check`: lê a configuração real, regrava e compara byte a byte (ida e volta exata).
 - `--test-all`: testa todos os provedores da cadeia e mostra provedor/HTTP/causa.
 
