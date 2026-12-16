@@ -114,6 +114,9 @@ namespace ZentraManager
         public string DataFolder = "";
         public bool DesktopShortcut = false;
         public bool TaskbarShortcut = false;
+        public bool CloseRouterOnExit = false; // padrao: roteador tem vida propria e sobrevive ao fechamento do app
+        public bool KeepInTray = false;         // opt-in: X minimiza para a bandeja em vez de fechar
+        public bool StartWithWindows = false;   // opt-in: cria atalho de inicializacao na pasta Startup
 
         public static AppSettings Load()
         {
@@ -136,6 +139,9 @@ namespace ZentraManager
                         if (d.ContainsKey("data_folder")) s.DataFolder = Convert.ToString(d["data_folder"]);
                         if (d.ContainsKey("desktop_shortcut")) s.DesktopShortcut = Bool(d["desktop_shortcut"]);
                         if (d.ContainsKey("taskbar_shortcut")) s.TaskbarShortcut = Bool(d["taskbar_shortcut"]);
+                        if (d.ContainsKey("close_router_on_exit")) s.CloseRouterOnExit = Bool(d["close_router_on_exit"]);
+                        if (d.ContainsKey("keep_in_tray")) s.KeepInTray = Bool(d["keep_in_tray"]);
+                        if (d.ContainsKey("start_with_windows")) s.StartWithWindows = Bool(d["start_with_windows"]);
                     }
                 }
             }
@@ -168,6 +174,9 @@ namespace ZentraManager
             d["data_folder"] = string.IsNullOrWhiteSpace(DataFolder) ? AppPaths.DefaultDataFolder : DataFolder;
             d["desktop_shortcut"] = DesktopShortcut;
             d["taskbar_shortcut"] = TaskbarShortcut;
+            d["close_router_on_exit"] = CloseRouterOnExit;
+            d["keep_in_tray"] = KeepInTray;
+            d["start_with_windows"] = StartWithWindows;
             string json = new JavaScriptSerializer().Serialize(d);
             AtomicWrite(AppPaths.SettingsFile, json);
         }

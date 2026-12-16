@@ -24,6 +24,7 @@ namespace ZentraManager
                 Check("terms_pt", ContainsAll(Legal.Terms(Idioma.Portugues), "GPLv3", "Studio SSQ", "DESATIVADOS", "primeira versão"), "required legal notices");
                 Check("terms_en", ContainsAll(Legal.Terms(Idioma.Ingles), "GPLv3", "Studio SSQ", "DISABLED", "first version"), "required legal notices");
                 Check("default_logs_off", !AppSettings.Current.LogsEnabled, "factory default must be false in isolated test home");
+                Check("default_lifecycle_off", !AppSettings.Current.CloseRouterOnExit && !AppSettings.Current.KeepInTray && !AppSettings.Current.StartWithWindows, "router keeps running on close, no tray, no auto-start by default");
                 TestRoundtrip();
                 TestCredentialPreservation();
                 TestSanitizerAndLogging();
@@ -31,6 +32,7 @@ namespace ZentraManager
                 TestOpenCodeSync();
                 TestUpdatePreservation();
                 TestBridge();
+                TestRouterAutomation();
                 Check("version_comparison", UpdateManager.CompareVersions("1.0.0.2", "1.0.0.1") > 0, "four-part versions");
                 output.AppendLine(ok ? "RESULT: PASS" : "RESULT: FAIL");
             }
@@ -181,6 +183,30 @@ namespace ZentraManager
             Check("update_replaces_program", File.ReadAllText(Path.Combine(target, "app.txt")) == "new", "program updated");
             Check("update_preserves_root_config", File.ReadAllText(Path.Combine(target, "providers.json")) == "user-config", "legacy config preserved");
             Check("update_preserves_user_data", File.ReadAllText(Path.Combine(target, "data", "providers.json")) == "user-data", "data directory preserved");
+            Directory.Delete(root, true);
+        }
+
+        private static void TestRouterAutomation()
+        {
+            string root = Path.Combine(AppPaths.Root, "router-automation-test");
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            string desktop = Path.Combine(root, "desktop"); string startup = Path.Combine(root, "startup");
+            Directory.CreateDirectory(desktop); Directory.CreateDirectory(startup);
+
+            string stopBefore = RouterAutomation.BuildStopScript(9123);
+            Check("stop_script_uses_port", stopBefore.Contains("-Port 9123 *'") && stopBefore.Contains("router.ps1") && stopBefore.Contains("Stop-Process") && !stopBefore.Contains("taskkill") && stopBefore.Contains("zentra-router.bat"), "stop script kills router powershell for configured port (not PID 4 of HTTP.sys) and can disable auto-start");
+            string startupBefore = RouterAutomation.BuildStartupScript(9123);
+            Check("startup_script_hidden_and_standalone", startupBefore.Contains("-WindowStyle Hidden") && startupBefore.Contains("router.ps1") && startupBefore.Contains("-Port 9123") && startupBefore.Contains("-IdleMinutes 0") && startupBefore.Contains("-WatchPid 0"), "startup script runs hidden without owner or idle timeout");
+
+            string on = RouterAutomation.Apply(true, 9123, desktop, startup);
+            string stopPath = Path.Combine(desktop, RouterAutomation.StopScriptName);
+            string startupPath = Path.Combine(startup, RouterAutomation.StartupScriptName);
+            Check("automation_enable_creates_files", on == "ok" && File.Exists(startupPath) && File.Exists(stopPath), "startup and desktop stop scripts created");
+            string stopText = File.Exists(stopPath) ? File.ReadAllText(stopPath) : "";
+            Check("automation_stop_script_content", stopText.Contains("-Port 9123 *'") && stopText.Contains("Stop-Process"), "desktop script generated with configured port");
+
+            string off = RouterAutomation.Apply(false, 9123, desktop, startup);
+            Check("automation_disable_removes_startup_keeps_stop", off == "ok" && !File.Exists(startupPath) && File.Exists(stopPath), "auto-start removed; desktop stop script kept");
             Directory.Delete(root, true);
         }
 

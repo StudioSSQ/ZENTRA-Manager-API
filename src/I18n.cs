@@ -66,12 +66,20 @@ namespace ZentraManager
             Add("tip_refresh", "Consulta o roteador e mostra provedores em espera e o tempo restante.", "Queries the router and shows providers in cooldown and the remaining time.");
             Add("tip_clear", "Devolve todos os provedores à fila agora.", "Returns all providers to the queue now.");
             Add("tip_connect", "Configura o cliente compatível detectado ou fornece os dados para qualquer aplicativo com API OpenAI.", "Configures a detected compatible client or provides details for any OpenAI API application.");
-            Add("tip_stop", "Encerra o roteador. A próxima conexão o inicia novamente com a configuração salva.", "Stops the router. The next connection starts it again with the saved configuration.");
+            Add("tip_stop", "Encerra o roteador. A próxima conexão o inicia novamente com a configuração salva. Para parar sem abrir o app, use \"ZENTRA - Parar tudo.bat\" na área de trabalho.", "Stops the router. The next connection starts it again with the saved configuration. To stop without opening the app, use \"ZENTRA - Parar tudo.bat\" on the desktop.");
             Add("tip_settings", "Idioma, pasta de dados, atalhos, logs opcionais, atualizações e dados de conexão da API.", "Language, data folder, shortcuts, optional logs, updates, and API connection details.");
             Add("tip_export", "Cria um relatório filtrado para você revisar e enviar. Nada é transmitido automaticamente.", "Creates a filtered report for you to review and send. Nothing is transmitted automatically.");
 
-            Add("router_online", "roteador no ar • porta {0}", "router online • port {0}");
-            Add("router_offline", "roteador parado • porta {0}", "router offline • port {0}");
+            Add("router_online", "roteador rodando (porta {0})", "router running (port {0})");
+            Add("router_offline", "roteador parado — clique em Conectar", "router stopped — click Connect");
+            Add("router_starting", "iniciando roteador…", "starting router…");
+            Add("router_auto_failed", "Não consegui iniciar o roteador automaticamente: {0}", "Could not start the router automatically: {0}");
+            Add("close_router_on_exit", "Encerrar roteador ao fechar o app", "Stop router when the app closes");
+            Add("keep_in_tray", "Manter na bandeja ao fechar a janela", "Keep in tray when closing the window");
+            Add("start_with_windows", "Iniciar o roteador com o Windows", "Start the router with Windows");
+            Add("tray_open", "Abrir ZENTRA Manager", "Open ZENTRA Manager");
+            Add("tray_stop_router", "Parar roteador", "Stop router");
+            Add("tray_exit", "Sair completamente", "Exit completely");
             Add("chat_checking", "App de conversa: verificando…", "Chat app: checking…");
             Add("chat_not_found", "App de conversa: conexão manual disponível", "Chat app: manual connection available");
             Add("chat_connected", "App de conversa: ZENTRA API conectado", "Chat app: ZENTRA API connected");
