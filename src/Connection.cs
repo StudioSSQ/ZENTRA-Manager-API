@@ -68,15 +68,21 @@ namespace ZentraManager
 
         public static BridgeResult Sincronizar(ConfigStore cfg, string routerExe, bool force)
         {
+            return SincronizarEm(cfg, routerExe, force, GooseProviderFile(), true);
+        }
+
+        // Sincroniza para um arquivo de cliente explicito (usado pelo reparo e pelos testes).
+        public static BridgeResult SincronizarEm(ConfigStore cfg, string routerExe, bool force, string path, bool requireClientFolder)
+        {
             BridgeResult result = new BridgeResult();
-            string path = GooseProviderFile();
             try
             {
                 if (cfg == null || cfg.Cadeia == null || cfg.Cadeia.Count == 0) throw new InvalidDataException("no providers configured; synchronization blocked to preserve existing aliases");
-                if (!GooseExists()) throw new DirectoryNotFoundException("compatible client configuration not found");
+                if (requireClientFolder && !GooseExists()) throw new DirectoryNotFoundException("compatible client configuration not found");
                 if (!File.Exists(routerExe)) throw new FileNotFoundException("router launcher not found");
                 string json = Gerar(cfg, routerExe);
-                Directory.CreateDirectory(GooseProviderFolder());
+                string folder = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
                 if (File.Exists(path))
                 {
                     string current = File.ReadAllText(path, Encoding.UTF8);
@@ -100,29 +106,43 @@ namespace ZentraManager
             }
         }
 
-        public static bool Conectado()
+        public static bool Conectado(int expectedPort)
         {
+            int foundPort;
+            return InspectClient(GooseProviderFile(), expectedPort, out foundPort) == "ok";
+        }
+
+        // Confere o arquivo do cliente. Reason: ok, missing, invalid ou wrong-port.
+        public static string InspectClient(string path, int expectedPort, out int foundPort)
+        {
+            foundPort = 0;
             try
             {
-                string path = GooseProviderFile();
-                if (!File.Exists(path)) return false;
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return "missing";
                 Dictionary<string, object> d = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(path, Encoding.UTF8)) as Dictionary<string, object>;
-                if (d == null || !d.ContainsKey("display_name") || Convert.ToString(d["display_name"]) != AppInfo.Identificador) return false;
-                if (!d.ContainsKey("auth")) return false;
+                if (d == null || !d.ContainsKey("display_name") || Convert.ToString(d["display_name"]) != AppInfo.Identificador) return "invalid";
+                if (!d.ContainsKey("auth")) return "invalid";
                 Dictionary<string, object> auth = d["auth"] as Dictionary<string, object>;
-                if (auth == null || !auth.ContainsKey("command")) return false;
+                if (auth == null || !auth.ContainsKey("command")) return "invalid";
                 string expected = Path.GetFullPath(AppPaths.RouterExe);
                 string actual = Convert.ToString(auth["command"]);
-                if (!string.Equals(expected, Path.GetFullPath(actual), StringComparison.OrdinalIgnoreCase)) return false;
-                if (!d.ContainsKey("base_url")) return false;
+                string fullActual;
+                try { fullActual = Path.GetFullPath(actual); } catch { return "invalid"; }
+                if (!string.Equals(expected, fullActual, StringComparison.OrdinalIgnoreCase)) return "invalid";
+                if (!d.ContainsKey("base_url")) return "invalid";
                 string baseUrl = Convert.ToString(d["base_url"]);
-                if (!baseUrl.StartsWith("http://127.0.0.1:", StringComparison.OrdinalIgnoreCase) || !baseUrl.EndsWith("/v1/chat/completions", StringComparison.OrdinalIgnoreCase)) return false;
+                Uri u;
+                if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out u) || !string.Equals(u.Scheme, "http", StringComparison.OrdinalIgnoreCase) || u.Host != "127.0.0.1") return "invalid";
+                if (!u.AbsolutePath.EndsWith("/v1/chat/completions", StringComparison.OrdinalIgnoreCase)) return "invalid";
+                foundPort = u.Port;
+                if (u.Port != expectedPort) return "wrong-port";
                 object[] args = auth.ContainsKey("args") ? auth["args"] as object[] : null;
-                if (args == null) return false;
+                if (args == null) return "invalid";
                 string joined = string.Join("|", args);
-                return joined.Contains(AppPaths.ProvidersFile) && joined.Contains(AppPaths.DataFolder);
+                if (!joined.Contains(AppPaths.ProvidersFile) || !joined.Contains(AppPaths.DataFolder)) return "invalid";
+                return "ok";
             }
-            catch { return false; }
+            catch { return "invalid"; }
         }
 
         public static string OpenAiDetails(int port)
@@ -212,6 +232,12 @@ namespace ZentraManager
 
         public static OpenCodeSyncResult Sync(ConfigStore cfg, string configPath, string backupRoot)
         {
+            return Sync(cfg, configPath, backupRoot, false);
+        }
+
+        // force=true reescreve somente baseURL e apiKey do provedor zentra; outros provedores nao sao tocados.
+        public static OpenCodeSyncResult Sync(ConfigStore cfg, string configPath, string backupRoot, bool force)
+        {
             OpenCodeSyncResult result = new OpenCodeSyncResult();
             try
             {
@@ -238,8 +264,18 @@ namespace ZentraManager
                 if (!zentra.ContainsKey("name")) zentra["name"] = "ZENTRA Manager";
                 Dictionary<string, object> options = zentra.ContainsKey("options") ? zentra["options"] as Dictionary<string, object> : null;
                 if (options == null) { options = new Dictionary<string, object>(); zentra["options"] = options; }
-                if (!options.ContainsKey("baseURL")) options["baseURL"] = "http://127.0.0.1:" + cfg.Porta + "/v1";
-                if (!options.ContainsKey("apiKey")) options["apiKey"] = "local";
+                string expectedBaseUrl = "http://127.0.0.1:" + cfg.Porta + "/v1";
+                if (force)
+                {
+                    options["baseURL"] = expectedBaseUrl;
+                    string routerToken = AppPaths.ReadRouterToken();
+                    options["apiKey"] = routerToken.Length > 0 ? routerToken : "local";
+                }
+                else
+                {
+                    if (!options.ContainsKey("baseURL")) options["baseURL"] = expectedBaseUrl;
+                    if (!options.ContainsKey("apiKey")) options["apiKey"] = "local";
+                }
 
                 Dictionary<string, object> models = new Dictionary<string, object>();
                 Dictionary<string, object> auto = new Dictionary<string, object>();

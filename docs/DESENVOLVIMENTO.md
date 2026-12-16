@@ -9,16 +9,18 @@ ZENTRA_Manager_API\
 │  ├─ Program.cs              entrada, argumentos (--selftest, --check, --test-all, --apply-update)
 │  ├─ App.cs                  caminhos, settings.json, logs, sanitização
 │  ├─ Models.cs               provedor, configuração, resultado de teste
-│  ├─ I18n.cs                 dicionário PT/EN (218 chaves)
+│  ├─ I18n.cs                 dicionário PT/EN (253 chaves)
 │  ├─ Api.cs                  chamadas HTTP aos provedores, modelos, streaming
 │  ├─ Connection.cs           launcher local e custom_router.json
+│  ├─ ConnectionRepair.cs     diagnóstico e reparo guiado da conexão
+│  ├─ RepairForm.cs           janela "Reparar conexão"
 │  ├─ Updates.cs              atualização por manifesto HTTPS + SHA-256
 │  ├─ TermsForm.cs            termos + escolha de idioma
 │  ├─ MainForm.cs             cadeia, testes, status
 │  ├─ ProviderForm.cs         cadastro/edição + catálogo de modelos
 │  ├─ SettingsForm.cs         configurações e diagnóstico
 │  ├─ ConnectionForm.cs       conexão com app de conversa
-│  ├─ SelfTests.cs            33 provas automáticas
+│  ├─ SelfTests.cs            52 provas automáticas
 │  └─ router\ZentraRouter.cs  launcher do roteador (--port/--config/--data-dir)
 ├─ runtime\router\            roteador PowerShell (fonte)
 ├─ app\                       saída do build (exe, assets, terms, router)
@@ -41,6 +43,12 @@ ZENTRA_Manager_API\
 - Com "Iniciar o roteador com o Windows" ligado, a tarefa agendada `ZENTRA Router` executa o guardião `state\router-task.ps1`, que recria o `router.ps1` oculto quando `/health` não responde 200.
 - Com "Manter na bandeja" ligado, o app consulta `/health` a cada 30 s e pede um novo start ao launcher se o roteador não responder em 2 s.
 - `tests\router-access.ps1` sobe o roteador em porta livre com pasta de dados temporária (nunca a 8765 nem os dados reais) e cobre Host, Origin, Sec-Fetch-Site, token, chave legada e log sem token. O `build.ps1 -Test` roda esse teste depois do autoteste.
+
+## Reparar conexão
+
+- `ConnectionDoctor.Diagnose` faz 8 verificações somente leitura: processo do `router.ps1` e porta em escuta, porta ocupada por outro programa (só o nome, nunca encerra), `/health` sem token, token do roteador, provedor com chave, cliente de conversa, persistência (iniciar com o Windows + guardião) e explicação de 401/403.
+- `ConnectionRepairer` só age com confirmação na janela `RepairForm`: inicia o roteador, troca para porta livre (registra `.bak` do `providers.json` e ressincroniza o cliente), gera token novo, força a ressincronização do cliente (`baseURL` e `apiKey` só do provedor `zentra`, com `.bak`) e ativa "manter sempre no ar". Tudo pode ser desfeito.
+- O autoteste cobre diagnóstico sem alterar disco, roteador parado, porta ocupada por processo de teste, token ausente, cliente com porta errada, ressincronização forçada e desfazer, em pasta temporária e porta livre.
 
 ## Onde cada coisa é decidida
 
@@ -75,7 +83,7 @@ ZENTRA_Manager_API\
 
 ## Depuração
 
-- `--selftest`: roda as 33 provas em pasta isolada e grava `selftest.txt`.
+- `--selftest`: roda as 52 provas em pasta isolada e grava `selftest.txt`.
 - `--check`: lê a configuração real, regrava e compara byte a byte (ida e volta exata).
 - `--test-all`: testa todos os provedores da cadeia e mostra provedor/HTTP/causa.
 

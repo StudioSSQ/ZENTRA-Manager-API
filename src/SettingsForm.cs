@@ -15,6 +15,7 @@ namespace ZentraManager
         private readonly Action refreshAction;
         private readonly Action clearCooldownsAction;
         private readonly Action stopRouterAction;
+        private readonly Action repairAction;
         private readonly ComboBox cboLanguage = new ComboBox();
         private readonly TextBox txtData = Ui.TextBox(false);
         private readonly CheckBox chkDesktop = new CheckBox();
@@ -35,11 +36,11 @@ namespace ZentraManager
         private string apiToken = "";
         private bool checking;
 
-        public SettingsForm(ConfigStore config, Action connect = null, Action openDataFolder = null, Action refresh = null, Action clearCooldowns = null, Action stopRouter = null)
+        public SettingsForm(ConfigStore config, Action connect = null, Action openDataFolder = null, Action refresh = null, Action clearCooldowns = null, Action stopRouter = null, Action repair = null)
         {
             cfg = config;
             connectAction = connect; openDataFolderAction = openDataFolder; refreshAction = refresh;
-            clearCooldownsAction = clearCooldowns; stopRouterAction = stopRouter;
+            clearCooldownsAction = clearCooldowns; stopRouterAction = stopRouter; repairAction = repair;
             Text = I18n.T("settings"); Ui.SetIcon(this);
             StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(720, 520); MinimumSize = new Size(620, 460);
             Font = new Font("Segoe UI", 9F); BackColor = Color.White; Padding = new Padding(12);
@@ -124,6 +125,8 @@ namespace ZentraManager
             Button refresh = Ui.Button(I18n.T("refresh"), false, 150); refresh.Name = "btnRefreshStateSettings"; buttons.Controls.Add(refresh);
             Button clearCooldowns = Ui.Button(I18n.T("clear_cooldowns"), false, 150); clearCooldowns.Name = "btnClearCooldownsSettings"; buttons.Controls.Add(clearCooldowns);
             Button stop = Ui.Button(I18n.T("stop_router"), false, 140); stop.Name = "btnStopRouterSettings"; buttons.Controls.Add(stop);
+            Button repair = Ui.Button(I18n.T("repair"), true, 170); repair.Name = "btnRepairSettings"; buttons.Controls.Add(repair);
+            repair.Click += delegate { if (repairAction != null) repairAction(); };
             open.Click += delegate { AppPaths.EnsureDataFolders(); System.Diagnostics.Process.Start("explorer.exe", AppPaths.LogsFolder); };
             export.Click += delegate { ReportExporter.Export(this, cfg); };
             clear.Click += delegate { Diagnostics.ClearRecent(); Diagnostics.Record("diagnostics", "session_cleared", "memory only"); };

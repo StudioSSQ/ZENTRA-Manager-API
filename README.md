@@ -2,7 +2,7 @@
 
 Gerenciador local de provedores de IA compatíveis com OpenAI. Ele mantém uma cadeia ordenada de provedores com fallback automático e expõe **um único endereço local** (`http://127.0.0.1:8765/v1`) para qualquer aplicativo de conversa que aceite base URL + chave. O nome "API" é usado quando o assunto é esse endpoint local — o programa em si é o ZENTRA Manager.
 
-Versão própria: **1.0.0.3** — o projeto é independente do ZENTRA Browser. Baixe o binário na página de [Releases](https://github.com/StudioSSQ/ZENTRA-Manager-API/releases).
+Versão própria: **1.0.0.4** — o projeto é independente do ZENTRA Browser. Baixe o binário na página de [Releases](https://github.com/StudioSSQ/ZENTRA-Manager-API/releases).
 
 ## O que faz
 
@@ -13,6 +13,7 @@ Versão própria: **1.0.0.3** — o projeto é independente do ZENTRA Browser. B
 - Termos de uso e licença GPLv3 antes de abrir, em português e inglês.
 - Atualização do programa que preserva provedores, idioma, logs e chaves.
 - Logs **desligados por padrão**, ativados só em Configurações → Diagnóstico, com envio manual.
+- **Reparar conexão:** verifica roteador, porta, token, provedores e cliente de conversa, explica o que encontrou e corrige com confirmação o que for seguro (iniciar o roteador, trocar para uma porta livre, gerar token novo, ressincronizar o cliente e manter o roteador sempre no ar).
 
 ## Requisitos
 

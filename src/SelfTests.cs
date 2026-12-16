@@ -2,8 +2,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace ZentraManager
@@ -33,6 +36,7 @@ namespace ZentraManager
                 TestUpdatePreservation();
                 TestBridge();
                 TestRouterAutomation();
+                TestConnectionRepair();
                 Check("version_comparison", UpdateManager.CompareVersions("1.0.0.2", "1.0.0.1") > 0, "four-part versions");
                 output.AppendLine(ok ? "RESULT: PASS" : "RESULT: FAIL");
             }
@@ -214,6 +218,160 @@ namespace ZentraManager
             string off = RouterAutomation.Apply(false, 9123, desktop, startup);
             Check("automation_disable_removes_startup_keeps_stop", off == "ok" && !File.Exists(startupPath) && File.Exists(stopPath), "auto-start removed; desktop stop script kept");
             Directory.Delete(root, true);
+        }
+
+        private static Dictionary<string, string> Snapshot(string root)
+        {
+            Dictionary<string, string> map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+            {
+                map[f] = Convert.ToBase64String(File.ReadAllBytes(f));
+            }
+            return map;
+        }
+
+        private static bool SameSnapshot(Dictionary<string, string> a, Dictionary<string, string> b)
+        {
+            if (a.Count != b.Count) return false;
+            foreach (KeyValuePair<string, string> kv in a)
+            {
+                string other;
+                if (!b.TryGetValue(kv.Key, out other) || other != kv.Value) return false;
+            }
+            return true;
+        }
+
+        private static string OpenCodeOption(string json, string provider, string option)
+        {
+            try
+            {
+                Dictionary<string, object> root = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
+                Dictionary<string, object> providers = root["provider"] as Dictionary<string, object>;
+                Dictionary<string, object> prov = providers[provider] as Dictionary<string, object>;
+                Dictionary<string, object> options = prov["options"] as Dictionary<string, object>;
+                return Convert.ToString(options[option]);
+            }
+            catch { return ""; }
+        }
+
+        private static void TestConnectionRepair()
+        {
+            string root = Path.Combine(AppPaths.Root, "repair-test");
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            string data = Path.Combine(root, "data");
+            string backups = Path.Combine(root, "backups");
+            Directory.CreateDirectory(data);
+            string oldDataFolder = AppSettings.Current.DataFolder;
+            AppSettings.Current.DataFolder = data;
+            string routerExe = AppPaths.RouterExe;
+            int port = 0, busyPort = 0, busyPort2 = 0;
+            try
+            {
+                port = ConnectionProbe.FindFreePort(0);
+                if (port == 8765) port = ConnectionProbe.FindFreePort(port);
+                ConfigStore cfg = new ConfigStore();
+                cfg.Caminho = Path.Combine(data, "providers.json");
+                cfg.Porta = port;
+                cfg.Cadeia.Add(new Provider { Id = "teste", BaseUrl = "https://example.com/v1/chat/completions", Model = "m", KeySource = "env:ZENTRA_REPAIR_TEST_MISSING_KEY" });
+                cfg.Salvar();
+                string client = Path.Combine(root, "client", "custom_router.json");
+                Directory.CreateDirectory(Path.GetDirectoryName(client));
+                File.WriteAllText(client, ChatBridge.Gerar(cfg, routerExe), new UTF8Encoding(false));
+
+                // Diagnostico nao altera nada em disco
+                Dictionary<string, string> before = Snapshot(root);
+                ConnectionDiagnosis d = ConnectionDoctor.Diagnose(port, cfg.Caminho, data, client);
+                Dictionary<string, string> after = Snapshot(root);
+                Check("repair_diagnosis_readonly", SameSnapshot(before, after), "diagnosis does not change files on disk");
+                Check("repair_diagnosis_eight_checks", d.Checks.Count == 8 && !d.Checks[0].Ok, "all 8 checks present; count=" + d.Checks.Count);
+                Check("repair_detect_router_stopped", !d.RouterRunning && !d.HealthOk && d.CanStartRouter, "router stopped detected");
+                Check("repair_detect_token_missing", !d.TokenOk && d.CanRegenerateToken, "missing token detected");
+                Check("repair_detect_chain_no_key", d.HasChain && !d.HasKey && !d.ChainOk, "missing provider key reported");
+
+                // Porta ocupada por outro processo de teste (o proprio selftest)
+                busyPort = ConnectionProbe.FindFreePort(port);
+                TcpListener holder = new TcpListener(IPAddress.Loopback, busyPort);
+                holder.Start();
+                try
+                {
+                    d = ConnectionDoctor.Diagnose(busyPort, cfg.Caminho, data, client);
+                    Check("repair_detect_port_occupied", d.PortOccupiedByOther && d.PortOwnerName.Length > 0 && d.CanChangePort && !d.CanStartRouter, "owner=" + d.PortOwnerName);
+                }
+                finally { holder.Stop(); }
+
+                // Cliente com porta errada
+                int otherPort = ConnectionProbe.FindFreePort(port);
+                if (otherPort == busyPort) otherPort = ConnectionProbe.FindFreePort(port);
+                cfg.Porta = otherPort;
+                File.WriteAllText(client, ChatBridge.Gerar(cfg, routerExe), new UTF8Encoding(false));
+                cfg.Porta = port;
+                d = ConnectionDoctor.Diagnose(port, cfg.Caminho, data, client);
+                Check("repair_detect_client_wrong_port", d.ClientPresent && d.ClientStale && d.ClientReason == "wrong-port" && d.ClientPort == otherPort, "client port mismatch detected");
+                Check("repair_conectado_compares_port", !ChatBridge.Conectado(port), "Conectado compares cfg port");
+
+                // Ressincronizacao forcada do cliente: so o provedor zentra muda; .bak criado
+                string opencode = Path.Combine(root, "opencode.json");
+                string originalOpencode = "{\"provider\":{\"zentra\":{\"options\":{\"baseURL\":\"http://127.0.0.1:1/v1\",\"apiKey\":\"old-key\"}},\"outro\":{\"options\":{\"apiKey\":\"keep-me\"}}},\"model\":\"zentra/auto\"}";
+                File.WriteAllText(opencode, originalOpencode, new UTF8Encoding(false));
+                ConnectionRepairer repairer = new ConnectionRepairer(port, client, opencode, backups);
+                repairer.ForceResyncClient();
+                string oc = File.ReadAllText(opencode, Encoding.UTF8);
+                Check("repair_resync_client_fixed", OpenCodeOption(oc, "zentra", "baseURL") == "http://127.0.0.1:" + port + "/v1" && OpenCodeOption(oc, "outro", "apiKey") == "keep-me", "zentra baseURL updated; other providers untouched");
+                Check("repair_resync_backup", File.Exists(client + ".bak") && Directory.Exists(backups) && Directory.GetDirectories(backups).Length > 0, "client copies saved before rewrite");
+                repairer.Undo();
+                Check("repair_resync_undo", File.ReadAllText(opencode, Encoding.UTF8) == originalOpencode, "undo restores previous client file");
+                repairer.ForceResyncClient();
+
+                // Reparo: iniciar roteador (token criado pelo roteador)
+                bool started = repairer.StartRouter();
+                d = ConnectionDoctor.Diagnose(port, cfg.Caminho, data, client);
+                Check("repair_start_router", started && d.RouterRunning && d.HealthOk, "router started and /health answers");
+                Check("repair_token_created", d.TokenOk, "router created a valid token");
+                Check("repair_http_accepts_client_key", d.HealthOk && d.HttpStatus == 200 && d.Checks[7].Ok, "router accepts the credential used by the client");
+                repairer.ForceResyncClient();
+                string token1 = AppPaths.ReadRouterToken();
+                string oc2 = File.ReadAllText(opencode, Encoding.UTF8);
+                Check("repair_resync_uses_token", token1.Length >= 32 && OpenCodeOption(oc2, "zentra", "apiKey") == token1, "opencode apiKey updated to router token without printing it");
+
+                // Reparo: token novo
+                bool regen = repairer.RegenerateTokenAndResync();
+                string token2 = AppPaths.ReadRouterToken();
+                d = ConnectionDoctor.Diagnose(port, cfg.Caminho, data, client);
+                Check("repair_regenerate_token", regen && token2.Length >= 32 && token2 != token1 && d.TokenOk && d.HealthOk, "new token generated; router up and token valid");
+
+                // Reparo: porta ocupada -> troca para porta livre, atualiza config e cliente; outro programa continua
+                if (ConnectionProbe.RouterPids(port, data).Length > 0)
+                {
+                    ConnectionProbe.StopRouterPids(port, data);
+                    Thread.Sleep(900);
+                }
+                busyPort2 = ConnectionProbe.FindFreePort(port);
+                TcpListener holder2 = new TcpListener(IPAddress.Loopback, busyPort2);
+                holder2.Start();
+                try
+                {
+                    ConfigStore cfgBusy = ConfigStore.Carregar(cfg.Caminho);
+                    cfgBusy.Caminho = cfg.Caminho; cfgBusy.Porta = busyPort2; cfgBusy.Salvar();
+                    ConnectionRepairer repairer2 = new ConnectionRepairer(busyPort2, client, opencode, backups);
+                    int newPort = repairer2.ChangePortAndResync();
+                    ConfigStore afterCfg = ConfigStore.Carregar(cfg.Caminho);
+                    ConnectionDiagnosis d2 = ConnectionDoctor.Diagnose(newPort, cfg.Caminho, data, client);
+                    Check("repair_change_port", newPort > 0 && newPort != busyPort2 && afterCfg.Porta == newPort && File.Exists(cfg.Caminho + ".bak") && d2.ClientReason == "ok", "port changed; config backup created; client resynced");
+                    Check("repair_change_port_keeps_other_program", ConnectionProbe.IsPortListening(busyPort2), "other listener still running (never stopped)");
+                    repairer2.Undo();
+                    ConfigStore undone = ConfigStore.Carregar(cfg.Caminho);
+                    Check("repair_change_port_undo", undone.Porta == busyPort2 && ConnectionProbe.IsPortListening(busyPort2), "undo restores previous port");
+                }
+                finally { holder2.Stop(); }
+            }
+            finally
+            {
+                try { if (port > 0) ConnectionProbe.StopRouterPids(port, data); } catch { }
+                try { if (busyPort2 > 0) ConnectionProbe.StopRouterPids(busyPort2, data); } catch { }
+                Thread.Sleep(500);
+                AppSettings.Current.DataFolder = oldDataFolder;
+                try { if (Directory.Exists(root)) Directory.Delete(root, true); } catch { }
+            }
         }
 
         private static void TestBridge()

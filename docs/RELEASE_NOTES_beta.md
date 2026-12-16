@@ -4,6 +4,13 @@ Esta é uma versão pública em **beta** do **ZENTRA Manager**. O aplicativo est
 
 **Use por sua conta e risco.** O autor e Studio SSQ não se responsabilizam por danos diretos ou indiretos, perda de dados, lucros cessantes ou prejuízos decorrentes do uso ou da incapacidade de usar este aplicativo. O software é distribuído sob a **GNU GPLv3**, sem garantia.
 
+### 🆕 Novidades da versão 1.0.0.4
+
+- **Acesso protegido no roteador:** todas as rotas exigem `Authorization: Bearer <token>` e `Host: 127.0.0.1:<porta>`. Pedidos de navegador (`Origin` ou `Sec-Fetch-Site`) são recusados com 403. Sem token, `/health`, `/` e `/status` devolvem só `ok`, `engine` e `porta`; com token, o detalhe completo. A chave legada `local` só funciona com `allow_legacy_key` ativo no `providers.json`.
+- **Reparar conexão:** botão novo no rodapé e em Configurações → Diagnóstico. Verifica roteador, porta ocupada por outro programa (mostra só o nome, não encerra), resposta de `/health`, token, provedores com chave, cliente de conversa e a opção de manter o roteador sempre no ar. Cada reparo pede confirmação, guarda cópia `.bak` e pode ser desfeito.
+- **Cliente de conversa conferido de verdade:** a conexão compara a porta da URL com a porta configurada. A ressincronização forçada reescreve somente `baseURL` e `apiKey` do provedor ZENTRA; outros provedores não são alterados.
+- **Diagnóstico legível:** as verificações do reparo aparecem com ✔ ou ✖ e uma frase simples, em português e inglês.
+
 ### 🆕 Novidades da versão 1.0.0.3
 
 - **Roteador com vida própria:** o roteador continua no ar depois de fechar o ZENTRA Manager. Antes ele era encerrado 60 minutos depois de aberto pelo app.
@@ -31,7 +38,7 @@ Falha de **segurança** não vai em Issue pública: use [Security](https://githu
 
 ### 📦 O que está incluído
 
-`ZENTRA-Manager-1.0.0.3-beta-portable.zip` contém a pasta `app` pronta para rodar:
+`ZENTRA-Manager-1.0.0.4-beta-portable.zip` contém a pasta `app` pronta para rodar:
 
 - `ZentraManagerAPI.exe` — interface (gerenciador de provedores);
 - `router\zentra-router.exe` — launcher do roteador local;

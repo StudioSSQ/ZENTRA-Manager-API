@@ -28,7 +28,7 @@ $files = Get-ChildItem -Path $src -Filter '*.cs' -File | ForEach-Object { $_.Ful
 & $csc /nologo /target:winexe /optimize+ /platform:anycpu /codepage:65001 `
     /win32icon:"$app\assets\zentra.ico" `
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
-    /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
+    /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Management.dll `
     "/out:$out" $files 2>&1 | Out-String | Write-Host
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw "Falha ao compilar $out" }
 

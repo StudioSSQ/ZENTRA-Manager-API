@@ -18,15 +18,15 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("ZENTRA Manager API")]
 [assembly: AssemblyCompany("Studio SSQ")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 Studio SSQ - GPLv3")]
-[assembly: AssemblyVersion("1.0.0.3")]
-[assembly: AssemblyFileVersion("1.0.0.3")]
+[assembly: AssemblyVersion("1.0.0.4")]
+[assembly: AssemblyFileVersion("1.0.0.4")]
 
 namespace ZentraManager
 {
     public static class AppInfo
     {
         public const string Nome = "ZENTRA Manager API";
-        public const string Versao = "1.0.0.3";
+        public const string Versao = "1.0.0.4";
         public const string TermosVersao = "2026-12-13";
         public const string Autor = "Studio SSQ";
         public const string Identificador = "ZENTRA API";

@@ -222,6 +222,57 @@ namespace ZentraManager
             Add("close_unsaved", "Há alterações não salvas. Deseja sair sem salvar?", "There are unsaved changes. Do you want to exit without saving?");
             Add("fatal_title", AppInfo.Nome + " — erro inesperado", AppInfo.Nome + " — unexpected error");
             Add("fatal_message", "Ocorreu um erro inesperado. Um evento filtrado foi preparado no relatório de diagnóstico.\n\n{0}", "An unexpected error occurred. A filtered event was prepared in the diagnostic report.\n\n{0}");
+
+            Add("repair", "Reparar conexão", "Repair connection");
+            Add("tip_repair", "Verifica roteador, porta, token, provedores e aplicativo de conversa, e corrige o que for seguro.", "Checks router, port, token, providers and chat app, and fixes what is safe.");
+            Add("repair_title", "Reparar conexão", "Repair connection");
+            Add("repair_intro", "Abaixo está o que foi verificado. Nada é alterado sem a sua confirmação.", "Below is what was checked. Nothing changes without your confirmation.");
+            Add("repair_recheck", "Verificar de novo", "Check again");
+            Add("repair_undo", "Desfazer último reparo", "Undo last repair");
+            Add("repair_confirmation_title", "Confirmar reparo", "Confirm repair");
+            Add("repair_unknown_program", "outro programa", "another program");
+            Add("repair_failed", "Não foi possível concluir o reparo. {0}", "Could not complete the repair. {0}");
+            Add("repair_undo_ok", "Último reparo desfeito.", "Last repair undone.");
+            Add("repair_nothing_to_fix", "Tudo certo: não há nada seguro para corrigir automaticamente.", "All good: there is nothing safe to fix automatically.");
+            Add("repair_limits", "O aplicativo não corrige chave de provedor inválida, provedor fora do ar nem falta de internet.", "The app cannot fix an invalid provider key, an offline provider or a missing internet connection.");
+            Add("repair_step_next", "Próximo passo: edite o provedor e use Testar este, ou Testar todos.", "Next step: edit the provider and use Test this, or Test all.");
+            Add("check_router_running_ok", "O roteador está rodando.", "The router is running.");
+            Add("check_router_running_fail", "O roteador está parado.", "The router is stopped.");
+            Add("check_port_ok", "A porta {0} está livre para o roteador.", "Port {0} is free for the router.");
+            Add("check_port_occupied", "A porta {0} está em uso pelo programa {1}. Ele não será encerrado.", "Port {0} is in use by program {1}. It will not be stopped.");
+            Add("check_health_ok", "O roteador responde no endereço local.", "The router answers on the local address.");
+            Add("check_health_fail", "O roteador não responde no endereço local.", "The router does not answer on the local address.");
+            Add("check_token_ok", "A chave do roteador existe e é válida.", "The router token exists and is valid.");
+            Add("check_token_bad", "A chave do roteador está ausente ou inválida.", "The router token is missing or invalid.");
+            Add("check_chain_ok", "Há pelo menos um provedor com chave disponível.", "At least one provider has an available key.");
+            Add("check_chain_nokey", "Falta chave em todos os provedores da cadeia.", "Every provider in the chain is missing its key.");
+            Add("check_chain_empty", "Nenhum provedor ativo na cadeia.", "There is no active provider in the chain.");
+            Add("check_client_ok", "O aplicativo de conversa está apontado para o endereço e a porta certos.", "The chat app points to the right address and port.");
+            Add("check_client_stale", "O aplicativo de conversa está com endereço, porta ou chave desatualizados.", "The chat app has an outdated address, port or key.");
+            Add("check_client_wrongport", "O aplicativo de conversa está usando a porta {0}, mas o roteador usa a porta {1}.", "The chat app uses port {0}, but the router uses port {1}.");
+            Add("check_client_none", "Nenhum aplicativo de conversa compatível foi encontrado.", "No compatible chat application was found.");
+            Add("check_keep_ok", "O roteador está configurado para ficar sempre no ar (iniciar com o Windows e guardião).", "The router is set to stay always on (start with Windows and guardian).");
+            Add("check_keep_off", "O roteador pode ficar parado depois de fechar o aplicativo, porque não usa o início com o Windows.", "The router may stay stopped after closing the app, because start with Windows is off.");
+            Add("check_http_ok", "O roteador aceitou a chave usada pelo aplicativo de conversa.", "The router accepted the key used by the chat app.");
+            Add("check_http_401", "O roteador recusou a chave do cliente (código 401: chave errada ou ausente).", "The router refused the client key (code 401: wrong or missing key).");
+            Add("check_http_403", "O roteador recusou o pedido do cliente (código 403: endereço ou origem não permitida).", "The router refused the client request (code 403: address or origin not allowed).");
+            Add("check_http_other", "O roteador respondeu código {0} ao cliente.", "The router answered code {0} to the client.");
+            Add("check_http_unreachable", "Não deu para testar o acesso do cliente porque o roteador não responde.", "Could not test client access because the router does not answer.");
+            Add("repair_act_start", "Iniciar o roteador", "Start the router");
+            Add("repair_act_start_confirm", "O roteador será iniciado na porta {0}. Continuar?", "The router will start on port {0}. Continue?");
+            Add("repair_done_start", "Roteador iniciado.", "Router started.");
+            Add("repair_act_changeport", "Trocar para a porta livre {0} e atualizar o cliente", "Switch to free port {0} and update the client");
+            Add("repair_act_changeport_confirm", "O roteador passará para a porta livre {0}. A configuração e o cliente de conversa serão atualizados (com cópia .bak). O programa que usa a porta {1} não será encerrado. Continuar?", "The router will move to free port {0}. The configuration and chat client will be updated (with a .bak copy). The program using port {1} will not be stopped. Continue?");
+            Add("repair_done_changeport", "Porta alterada para {0} e cliente atualizado.", "Port changed to {0} and client updated.");
+            Add("repair_act_token", "Gerar nova chave do roteador e atualizar o cliente", "Generate a new router token and update the client");
+            Add("repair_act_token_confirm", "O roteador será reiniciado, uma nova chave será gerada e o cliente será atualizado. Continuar?", "The router will restart, a new token will be generated and the client will be updated. Continue?");
+            Add("repair_done_token", "Nova chave gerada e cliente atualizado.", "New token generated and client updated.");
+            Add("repair_act_resync", "Reescrever o cliente de conversa", "Rewrite the chat client");
+            Add("repair_act_resync_confirm", "O endereço, a porta e a chave do provedor ZENTRA no cliente serão reescritos (com cópia .bak). Outros provedores não serão alterados. Continuar?", "The address, port and key of the ZENTRA provider in the client will be rewritten (with a .bak copy). Other providers will not be changed. Continue?");
+            Add("repair_done_resync", "Cliente de conversa atualizado.", "Chat client updated.");
+            Add("repair_act_always", "Manter o roteador sempre no ar", "Keep the router always on");
+            Add("repair_act_always_confirm", "Será criada a tarefa do Windows ZENTRA Router, com um guardião que sobe o roteador de novo se ele cair. Continuar?", "The Windows task ZENTRA Router will be created, with a guardian that starts the router again if it stops. Continue?");
+            Add("repair_done_always", "Roteador sempre no ar ativado.", "Always-on router enabled.");
         }
 
         private static void Add(string key, string pt, string en)

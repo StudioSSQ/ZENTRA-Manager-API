@@ -90,6 +90,7 @@ namespace ZentraManager
             };
             footer.Controls.Add(actions);
             AddFooterButton(actions, "settings", 132, delegate { OpenSettings(); });
+            AddFooterButton(actions, "repair", 150, delegate { OpenRepair(); });
 
             LoadGrid(); CheckHealth(false); UpdateConnectionStatus(); UpdateTitle();
             building = false;
@@ -157,7 +158,7 @@ namespace ZentraManager
         {
             Button b = Ui.Button(I18n.T(key), false, width); b.Name = "btn_" + key; b.Height = 29; b.Margin = new Padding(0, 2, 7, 2);
             b.Click += action; parent.Controls.Add(b);
-            string tipKey = key == "connect" ? "tip_connect" : key == "settings" ? "tip_settings" : key == "export_report" ? "tip_export" :
+            string tipKey = key == "connect" ? "tip_connect" : key == "settings" ? "tip_settings" : key == "repair" ? "tip_repair" : key == "export_report" ? "tip_export" :
                 key == "refresh" ? "tip_refresh" : key == "clear_cooldowns" ? "tip_clear" : key == "stop_router" ? "tip_stop" : "data_folder_help";
             tips.SetToolTip(b, I18n.T(tipKey));
         }
@@ -553,9 +554,15 @@ namespace ZentraManager
         private void UpdateConnectionStatus()
         {
             if (!ChatBridge.GooseExists()) { lblConnection.Text = I18n.T("chat_not_found"); lblConnection.ForeColor = Ui.Muted; return; }
-            bool connected = ChatBridge.Conectado();
+            bool connected = ChatBridge.Conectado(cfg.Porta);
             lblConnection.Text = I18n.T(connected ? "chat_connected" : "chat_not_connected");
             lblConnection.ForeColor = connected ? Color.ForestGreen : Color.FromArgb(150, 110, 30);
+        }
+
+        private void OpenRepair()
+        {
+            using (RepairForm form = new RepairForm(cfg)) form.ShowDialog(this);
+            CheckHealth(false); UpdateConnectionStatus();
         }
 
         private void OpenSettings()
@@ -567,7 +574,12 @@ namespace ZentraManager
                 delegate { OpenDataFolder(); },
                 delegate { CheckHealth(true); },
                 delegate { ClearCooldowns(); },
-                delegate { StopRouter(); }))
+                delegate { StopRouter(); },
+                delegate
+                {
+                    using (RepairForm rf = new RepairForm(cfg)) rf.ShowDialog(this);
+                    CheckHealth(false);
+                }))
             {
                 if (form.ShowDialog(this) != DialogResult.OK) return;
             }
