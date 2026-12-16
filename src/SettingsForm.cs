@@ -70,7 +70,6 @@ namespace ZentraManager
             TabControl tabs = new ThemedTabControl { Dock = DockStyle.Fill, Padding = new Point(15, 5), ItemSize = new Size(120, 30), SizeMode = TabSizeMode.Fixed, Name = "tabsSettings" }; root.Controls.Add(tabs, 0, 0);
             tabs.TabPages.Add(GeneralTab()); tabs.TabPages.Add(AppearanceTab()); tabs.TabPages.Add(DiagnosticsTab()); tabs.TabPages.Add(UpdatesTab());
             TabPage apiPage = ApiTab(); tabs.TabPages.Add(apiPage);
-            tabs.TabPages.Add(IntegrationsTab());
             tabs.SelectedIndexChanged += delegate { if (ReferenceEquals(tabs.SelectedTab, apiPage)) RefreshToken(); };
 
             FlowLayoutPanel buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
@@ -273,7 +272,8 @@ namespace ZentraManager
         {
             TabPage page = new TabPage(I18n.T("settings_api"));
             page.Name = "tabSettingsApi"; page.BackColor = Ui.Background; page.Padding = new Padding(18);
-            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 10 };
+            page.AutoScroll = true;
+            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 20 };
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             page.Controls.Add(table);
 
@@ -314,43 +314,17 @@ namespace ZentraManager
             lblTokenStatus.ForeColor = Ui.Muted; lblTokenStatus.Margin = new Padding(0, 0, 0, 14);
             table.Controls.Add(lblTokenStatus, 0, 5);
 
-            Label helpOpenCode = new Label { Text = I18n.T("api_help_opencode"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6) };
-            table.Controls.Add(helpOpenCode, 0, 6);
-            Label helpLegacy = new Label { Text = I18n.T("api_help_legacy"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6) };
-            table.Controls.Add(helpLegacy, 0, 7);
+            table.Controls.Add(MakeSeparator(), 0, 6);
 
-            FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 6, 0, 0) };
-            table.Controls.Add(actions, 0, 8);
-            Button sync = Ui.Button(I18n.T("api_sync_opencode"), false, 310); sync.Name = "btnSyncOpencode"; actions.Controls.Add(sync);
-            Button connect = Ui.Button(I18n.T("connect"), false, 248); connect.Name = "btnConnectChat"; actions.Controls.Add(connect);
-            sync.Click += delegate { SyncOpenCode(); };
-            tips.SetToolTip(sync, I18n.T("tip_sync_models"));
-            connect.Click += delegate { if (connectAction != null) connectAction(); };
-            tips.SetToolTip(connect, I18n.T("tip_connect"));
-
-            RefreshToken();
-            return page;
-        }
-
-        private TabPage IntegrationsTab()
-        {
-            TabPage page = new TabPage(I18n.T("settings_integrations"));
-            page.Name = "tabSettingsIntegrations"; page.BackColor = Ui.Background; page.Padding = new Padding(18);
-            TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            page.Controls.Add(root);
-
-            FlowLayoutPanel top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 8) };
-            Button syncAll = Ui.Button(I18n.T("integration_sync_all"), false, 260); syncAll.Name = "btnSyncAllIntegrations"; top.Controls.Add(syncAll);
-            Button addUnknown = Ui.Button(I18n.T("integration_add_unknown"), false, 260); addUnknown.Name = "btnAddUnknownIntegration"; top.Controls.Add(addUnknown);
-            root.Controls.Add(top, 0, 0);
+            FlowLayoutPanel topActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 6, 0, 8) };
+            Button syncAll = Ui.Button(I18n.T("integration_sync_all"), false, 260); syncAll.Name = "btnSyncAllIntegrations"; topActions.Controls.Add(syncAll);
+            Button addUnknown = Ui.Button(I18n.T("integration_add_unknown"), false, 260); addUnknown.Name = "btnAddUnknownIntegration"; topActions.Controls.Add(addUnknown);
+            table.Controls.Add(topActions, 0, 7);
 
             DataGridView grid = new DataGridView();
             grid.Name = "gridIntegrations";
-            grid.Dock = DockStyle.Fill;
+            grid.Dock = DockStyle.Top;
+            grid.Height = 120;
             grid.AllowUserToAddRows = false;
             grid.AllowUserToDeleteRows = false;
             grid.ReadOnly = true;
@@ -361,16 +335,17 @@ namespace ZentraManager
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colApp", HeaderText = I18n.T("integration_col_app"), Width = 140 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colStatus", HeaderText = I18n.T("integration_col_status"), Width = 140 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colId", HeaderText = "Id", Width = 0, Visible = false });
-            root.Controls.Add(grid, 0, 1);
+            table.Controls.Add(grid, 0, 8);
 
-            FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 8, 0, 8) };
-            Button btnDiff = Ui.Button(I18n.T("integration_diff"), false, 120); btnDiff.Name = "btnIntegrationDiff"; actions.Controls.Add(btnDiff);
-            Button btnSync = Ui.Button(I18n.T("integration_sync"), false, 120); btnSync.Name = "btnIntegrationSync"; actions.Controls.Add(btnSync);
-            Button btnRevert = Ui.Button(I18n.T("integration_revert"), false, 120); btnRevert.Name = "btnIntegrationRevert"; actions.Controls.Add(btnRevert);
-            root.Controls.Add(actions, 0, 2);
+            FlowLayoutPanel clientActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 8, 0, 8) };
+            Button btnDiff = Ui.Button(I18n.T("integration_diff"), false, 120); btnDiff.Name = "btnIntegrationDiff"; clientActions.Controls.Add(btnDiff);
+            Button btnSync = Ui.Button(I18n.T("integration_sync"), false, 120); btnSync.Name = "btnIntegrationSync"; clientActions.Controls.Add(btnSync);
+            Button btnRevert = Ui.Button(I18n.T("integration_revert"), false, 120); btnRevert.Name = "btnIntegrationRevert"; clientActions.Controls.Add(btnRevert);
+            table.Controls.Add(clientActions, 0, 9);
 
-            // Context limits table
-            GroupBox limitsBox = new ThemedGroupBox { Text = I18n.T("integration_limits_title"), Dock = DockStyle.Top, Height = 200, Padding = new Padding(12) };
+            table.Controls.Add(MakeSeparator(), 0, 10);
+
+            GroupBox limitsBox = new ThemedGroupBox { Text = I18n.T("integration_limits_title"), Dock = DockStyle.Top, Height = 200, Padding = new Padding(12), Margin = new Padding(0, 0, 0, 8) };
             TableLayoutPanel limitsTable = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
             limitsTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             limitsTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -390,9 +365,24 @@ namespace ZentraManager
             Label limitsHelp = new Label { Text = I18n.T("integration_limits_help"), AutoSize = true, MaximumSize = new Size(520, 0), ForeColor = Ui.Muted, Margin = new Padding(8, 6, 0, 0) };
             limitsButtons.Controls.Add(limitsHelp);
             limitsTable.Controls.Add(limitsButtons, 0, 1);
-            root.Controls.Add(limitsBox, 0, 3);
+            table.Controls.Add(limitsBox, 0, 11);
 
-            // Wire up
+            table.Controls.Add(MakeSeparator(), 0, 12);
+
+            Label helpOpenCode = new Label { Text = I18n.T("api_help_opencode"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 6, 0, 6) };
+            table.Controls.Add(helpOpenCode, 0, 13);
+            Label helpLegacy = new Label { Text = I18n.T("api_help_legacy"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6) };
+            table.Controls.Add(helpLegacy, 0, 14);
+
+            FlowLayoutPanel helpActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 6, 0, 0) };
+            Button sync = Ui.Button(I18n.T("api_sync_opencode"), false, 310); sync.Name = "btnSyncOpencode"; helpActions.Controls.Add(sync);
+            Button connect = Ui.Button(I18n.T("connect"), false, 248); connect.Name = "btnConnectChat"; helpActions.Controls.Add(connect);
+            sync.Click += delegate { SyncOpenCode(); };
+            tips.SetToolTip(sync, I18n.T("tip_sync_models"));
+            connect.Click += delegate { if (connectAction != null) connectAction(); };
+            tips.SetToolTip(connect, I18n.T("tip_connect"));
+            table.Controls.Add(helpActions, 0, 15);
+
             List<IntegrationRow> rows = new List<IntegrationRow>();
             rows.Add(new IntegrationRow { Id = "opencode", Name = "OpenCode", Adapter = new OpenCodeAdapter(), Path = OpenCodeAdapter.DefaultConfigPath() });
             rows.Add(new IntegrationRow { Id = "goose", Name = "Goose", Adapter = new GooseAdapter(), Path = GooseAdapter.DefaultConfigPath() });
@@ -406,13 +396,11 @@ namespace ZentraManager
                     if (!row.Adapter.IsDetected()) status = I18n.T("integration_status_not_detected");
                     else
                     {
-                        // check sync status by inspecting file
                         status = I18n.T("integration_status_detected");
                         try
                         {
                             if (File.Exists(row.Path))
                             {
-                                // OpenCode: check apiKey matches current token
                                 status = I18n.T("integration_status_detected");
                             }
                         }
@@ -579,19 +567,16 @@ namespace ZentraManager
                 }
             };
 
-            // Limits grid loading
             Action loadLimits = delegate
             {
                 limitsGrid.Rows.Clear();
                 Dictionary<string, ModelLimit> limits = LimitsStore.Load();
-                // populate from /v1/models if token available
                 List<string> modelIds = new List<string>();
                 try
                 {
                     string token = AppPaths.ReadRouterToken();
                     if (token.Length > 0)
                     {
-                        // fetch via HttpWebRequest
                         HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + cfg.Porta + "/v1/models");
                         req.Method = "GET"; req.Proxy = null; req.Timeout = 3000;
                         req.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
@@ -616,7 +601,6 @@ namespace ZentraManager
                 catch { }
                 if (modelIds.Count == 0)
                 {
-                    // fallback to provider ids from config
                     try
                     {
                         ConfigStore c = ConfigStore.Carregar(AppPaths.ProvidersFile);
@@ -660,8 +644,14 @@ namespace ZentraManager
                 }
             };
 
+            RefreshToken();
             Ui.ApplyTheme(page);
             return page;
+        }
+
+        private static Panel MakeSeparator()
+        {
+            return new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Ui.Border, Margin = new Padding(0, 6, 0, 6) };
         }
 
         private class IntegrationRow
