@@ -205,55 +205,143 @@ namespace ZentraManager
         public ThemedTabControl()
         {
             DrawMode = TabDrawMode.OwnerDrawFixed;
-            SetStyle(ControlStyles.OptimizedDoubleBuffer, true);
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
 
-        protected override void OnPaintBackground(PaintEventArgs pevent)
+        protected override void OnPaint(PaintEventArgs e)
         {
-            using (SolidBrush brush = new SolidBrush(Ui.Background)) pevent.Graphics.FillRectangle(brush, ClientRectangle);
-        }
-
-        protected override void OnHandleCreated(EventArgs e)
-        {
-            base.OnHandleCreated(e);
-            UpdateTabSizes();
-        }
-
-        protected override void OnResize(EventArgs e)
-        {
-            base.OnResize(e);
-            UpdateTabSizes();
-        }
-
-        protected override void OnControlAdded(ControlEventArgs e)
-        {
-            base.OnControlAdded(e);
-            UpdateTabSizes();
-        }
-
-        private void UpdateTabSizes()
-        {
-            if (TabCount <= 0 || ClientSize.Width <= 0) return;
-            int width = Math.Max(70, ClientSize.Width / TabCount);
-            if (ItemSize.Width != width || ItemSize.Height != 30) ItemSize = new Size(width, 30);
-        }
-
-        protected override void OnDrawItem(DrawItemEventArgs e)
-        {
-            if (e.Index < 0 || e.Index >= TabPages.Count) return;
-            Rectangle rect = GetTabRect(e.Index);
-            bool selected = e.Index == SelectedIndex;
-            Color bg = selected ? Ui.Panel : Ui.Background;
-            Color fg = selected ? Ui.Ink : Ui.Muted;
-            using (SolidBrush brush = new SolidBrush(bg)) e.Graphics.FillRectangle(brush, rect);
-            if (selected)
+            Graphics g = e.Graphics;
+            using (SolidBrush bg = new SolidBrush(Ui.Background)) g.FillRectangle(bg, ClientRectangle);
+            for (int i = 0; i < TabPages.Count; i++)
             {
-                using (SolidBrush accent = new SolidBrush(Ui.Blue))
-                    e.Graphics.FillRectangle(accent, new Rectangle(rect.X + 8, rect.Bottom - 3, rect.Width - 16, 2));
+                Rectangle rect = GetTabRect(i);
+                bool selected = i == SelectedIndex;
+                Color tabBg = selected ? Ui.Panel : Ui.Background;
+                using (SolidBrush brush = new SolidBrush(tabBg)) g.FillRectangle(brush, rect);
+                if (selected)
+                {
+                    using (SolidBrush accent = new SolidBrush(Ui.Blue))
+                        g.FillRectangle(accent, new Rectangle(rect.X + 8, rect.Bottom - 3, rect.Width - 16, 2));
+                }
+                Rectangle textRect = new Rectangle(rect.X + 4, rect.Y + 2, rect.Width - 8, rect.Height - 6);
+                TextRenderer.DrawText(g, TabPages[i].Text, Font, textRect, selected ? Ui.Ink : Ui.Muted,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             }
-            Rectangle textRect = new Rectangle(rect.X + 4, rect.Y + 2, rect.Width - 8, rect.Height - 6);
-            TextRenderer.DrawText(e.Graphics, TabPages[e.Index].Text, Font, textRect, fg,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Rectangle page = DisplayRectangle;
+            if (page.Width > 0 && page.Height > 0)
+            {
+                using (Pen pen = new Pen(Ui.Border)) g.DrawRectangle(pen, page.X - 2, page.Y - 2, page.Width + 3, page.Height + 3);
+            }
+        }
+    }
+
+    // Caixa de selecao desenhada no tema (o glifo nativo fica claro).
+    public sealed class ThemedCheckBox : CheckBox
+    {
+        public ThemedCheckBox()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            Size baseSize = base.GetPreferredSize(proposedSize);
+            return new Size(baseSize.Width + 4, Math.Max(18, baseSize.Height));
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Color bg = BackColor;
+            if (bg == Color.Transparent && Parent != null) bg = Parent.BackColor;
+            using (SolidBrush back = new SolidBrush(bg)) g.FillRectangle(back, ClientRectangle);
+            int box = 15;
+            Rectangle boxRect = new Rectangle(0, (Height - box) / 2, box, box);
+            Color fill = Checked ? Ui.Blue : Ui.Field;
+            Color border = Checked ? Ui.Blue : Ui.Border;
+            using (SolidBrush brush = new SolidBrush(fill)) g.FillRectangle(brush, boxRect);
+            using (Pen pen = new Pen(border)) g.DrawRectangle(pen, boxRect.X, boxRect.Y, boxRect.Width - 1, boxRect.Height - 1);
+            if (Checked)
+            {
+                using (Pen mark = new Pen(Ui.OnAccent, 2f))
+                {
+                    mark.StartCap = System.Drawing.Drawing2D.LineCap.Round;
+                    mark.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+                    g.DrawLines(mark, new Point[]
+                    {
+                        new Point(boxRect.X + 3, boxRect.Y + 7),
+                        new Point(boxRect.X + 6, boxRect.Y + 10),
+                        new Point(boxRect.X + 11, boxRect.Y + 4)
+                    });
+                }
+            }
+            int textX = box + 6;
+            Rectangle textRect = new Rectangle(textX, 0, Math.Max(1, Width - textX), Height);
+            TextRenderer.DrawText(g, Text, Font, textRect, Enabled ? Ui.Ink : Ui.Muted,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+        }
+
+        protected override void OnCheckedChanged(EventArgs e) { base.OnCheckedChanged(e); Invalidate(); }
+        protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Invalidate(); }
+    }
+
+    // Grupo desenhado no tema (a borda nativa fica clara).
+    public sealed class ThemedGroupBox : GroupBox
+    {
+        public ThemedGroupBox()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            using (SolidBrush back = new SolidBrush(BackColor)) g.FillRectangle(back, ClientRectangle);
+            int top = 8;
+            using (Pen pen = new Pen(Ui.Border)) g.DrawRectangle(pen, 0, top, Width - 1, Height - top - 1);
+            Size textSize = TextRenderer.MeasureText(Text, Font);
+            int textWidth = Math.Min(textSize.Width + 4, Math.Max(0, Width - 12));
+            using (SolidBrush back = new SolidBrush(BackColor)) g.FillRectangle(back, new Rectangle(8, 0, textWidth, textSize.Height + 2));
+            TextRenderer.DrawText(g, Text, Font, new Point(10, 0), Ui.Ink);
+        }
+    }
+
+    // Caixa de selecao com seta desenhada no tema (o botao nativo fica claro).
+    public sealed class ThemedComboBox : ComboBox
+    {
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg == 0x000F && DropDownStyle == ComboBoxStyle.DropDownList)
+            {
+                try
+                {
+                    using (Graphics g = Graphics.FromHwnd(Handle))
+                    {
+                        Rectangle area = ClientRectangle;
+                        Rectangle button = new Rectangle(area.Right - 22, 1, 21, area.Height - 2);
+                        using (SolidBrush brush = new SolidBrush(Ui.Field)) g.FillRectangle(brush, button);
+                        using (Pen border = new Pen(Ui.Border)) g.DrawRectangle(border, area.X, area.Y, area.Width - 1, area.Height - 1);
+                        int cx = button.X + button.Width / 2;
+                        int cy = button.Y + button.Height / 2;
+                        using (Pen arrow = new Pen(Ui.Muted, 1.6f))
+                        {
+                            arrow.StartCap = System.Drawing.Drawing2D.LineCap.Round;
+                            arrow.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+                            g.DrawLines(arrow, new Point[]
+                            {
+                                new Point(cx - 4, cy - 2),
+                                new Point(cx, cy + 2),
+                                new Point(cx + 4, cy - 2)
+                            });
+                        }
+                    }
+                }
+                catch { }
+            }
         }
     }
 
@@ -287,6 +375,48 @@ namespace ZentraManager
             e.ArrowColor = Ui.Ink;
             base.OnRenderArrow(e);
         }
+    }
+
+    // Botao desenhado no tema: nao depende do estilo visual do Windows nem do estado modal.
+    public sealed class ThemedButton : Button
+    {
+        private bool hover;
+        private bool pressed;
+
+        public ThemedButton()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            FlatStyle = FlatStyle.Flat;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Color back = BackColor;
+            bool primary = back == Ui.Blue;
+            Color fill = back;
+            if (pressed) fill = primary ? Ui.Mix(back, Color.Black, 0.15) : Ui.Mix(back, Ui.Ink, 0.18);
+            else if (hover && Enabled) fill = primary ? Ui.Mix(back, Color.White, 0.12) : Ui.Mix(back, Ui.Ink, 0.10);
+            using (SolidBrush brush = new SolidBrush(fill)) g.FillRectangle(brush, ClientRectangle);
+            Color borderColor = primary ? Ui.Blue : Ui.Border;
+            using (Pen pen = new Pen(borderColor)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            Color textColor = Enabled ? ForeColor : Ui.Muted;
+            Rectangle textRect = new Rectangle(4, 0, Math.Max(1, Width - 8), Height);
+            TextRenderer.DrawText(g, Text, Font, textRect, textColor,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            if (Focused && ShowFocusCues)
+            {
+                ControlPaint.DrawFocusRectangle(g, new Rectangle(4, 4, Math.Max(1, Width - 9), Math.Max(1, Height - 9)), textColor, fill);
+            }
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; pressed = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { pressed = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { pressed = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+        protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
+        protected override void OnBackColorChanged(EventArgs e) { Invalidate(); base.OnBackColorChanged(e); }
     }
 
     // Dialogo proprio com o tema atual. Substitui MessageBox nas telas comuns.

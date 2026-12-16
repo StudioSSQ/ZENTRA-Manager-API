@@ -569,7 +569,7 @@ namespace ZentraManager
 
         public static Button Button(string text, bool primary, int width)
         {
-            Button b = new Button();
+            Button b = new ThemedButton();
             b.Text = text;
             b.Width = width;
             b.Height = 31;

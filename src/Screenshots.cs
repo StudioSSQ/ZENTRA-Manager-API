@@ -4,6 +4,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
@@ -11,6 +12,14 @@ namespace ZentraManager
 {
     public static class Screenshots
     {
+        [DllImport("user32.dll")]
+        private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+
+        private struct RECT { public int Left, Top, Right, Bottom; }
+
         public static int Run(string folder)
         {
             try
@@ -91,10 +100,30 @@ namespace ZentraManager
                 }
             }
             Application.DoEvents();
-            using (Bitmap bmp = new Bitmap(form.Width, form.Height))
+            RECT rect;
+            bool printed = false;
+            if (GetWindowRect(form.Handle, out rect))
             {
-                form.DrawToBitmap(bmp, new Rectangle(0, 0, form.Width, form.Height));
-                bmp.Save(Path.Combine(folder, name + ".png"), ImageFormat.Png);
+                int w = Math.Max(1, rect.Right - rect.Left);
+                int h = Math.Max(1, rect.Bottom - rect.Top);
+                using (Bitmap bmp = new Bitmap(w, h))
+                {
+                    using (Graphics g = Graphics.FromImage(bmp))
+                    {
+                        IntPtr hdc = g.GetHdc();
+                        printed = PrintWindow(form.Handle, hdc, 2);
+                        g.ReleaseHdc(hdc);
+                    }
+                    bmp.Save(Path.Combine(folder, name + ".png"), ImageFormat.Png);
+                }
+            }
+            if (!printed)
+            {
+                using (Bitmap bmp = new Bitmap(form.Width, form.Height))
+                {
+                    form.DrawToBitmap(bmp, new Rectangle(0, 0, form.Width, form.Height));
+                    bmp.Save(Path.Combine(folder, name + ".png"), ImageFormat.Png);
+                }
             }
             form.Close();
             form.Dispose();

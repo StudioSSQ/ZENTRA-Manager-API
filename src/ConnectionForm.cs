@@ -25,7 +25,7 @@ namespace ZentraManager
 
             if (ChatBridge.GooseExists())
             {
-                GroupBox auto = new GroupBox { Text = I18n.T("goose_auto"), Dock = DockStyle.Top, Height = 82, Padding = new Padding(12) };
+                GroupBox auto = new ThemedGroupBox { Text = I18n.T("goose_auto"), Dock = DockStyle.Top, Height = 82, Padding = new Padding(12) };
                 Button connect = Ui.Button(I18n.T("connect_selected"), true, 210); connect.Name = "btnConnectAuto";
                 connect.Location = new Point(12, 28); auto.Controls.Add(connect); root.Controls.Add(auto, 0, 1);
                 connect.Click += delegate
@@ -36,7 +36,7 @@ namespace ZentraManager
                 };
             }
 
-            GroupBox generic = new GroupBox { Text = I18n.T("generic_openai"), Dock = DockStyle.Top, Height = 92, Padding = new Padding(12) };
+            GroupBox generic = new ThemedGroupBox { Text = I18n.T("generic_openai"), Dock = DockStyle.Top, Height = 92, Padding = new Padding(12) };
             root.Controls.Add(generic, 0, 2);
             Button start = Ui.Button(I18n.T("start_router"), false, 150); start.Name = "btnStartRouter"; start.Location = new Point(12, 28); generic.Controls.Add(start);
             Button copy = Ui.Button(I18n.T("copy_details"), false, 195); copy.Name = "btnCopyConnection"; copy.Location = new Point(175, 28); generic.Controls.Add(copy);

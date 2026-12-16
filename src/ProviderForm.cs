@@ -13,7 +13,7 @@ namespace ZentraManager
         public string ChaveNova = "";
 
         private readonly string originalKeySource;
-        private readonly ComboBox cboPreset = new ComboBox();
+        private readonly ComboBox cboPreset = new ThemedComboBox();
         private readonly Label lblPresetInfo = new Label();
         private readonly TextBox txtId = Ui.TextBox(false);
         private readonly TextBox txtModel = Ui.TextBox(false);

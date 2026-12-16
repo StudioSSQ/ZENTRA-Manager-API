@@ -12,13 +12,13 @@ namespace ZentraManager
         public bool PinTaskbar;
 
         private readonly bool reviewOnly;
-        private readonly ComboBox cboLanguage = new ComboBox();
+        private readonly ComboBox cboLanguage = new ThemedComboBox();
         private readonly TextBox txtTerms = new TextBox();
-        private readonly CheckBox chkAccept = new CheckBox();
-        private readonly CheckBox chkDesktop = new CheckBox();
-        private readonly CheckBox chkTaskbar = new CheckBox();
-        private readonly Button btnAgree = new Button();
-        private readonly Button btnExit = new Button();
+        private readonly CheckBox chkAccept = new ThemedCheckBox();
+        private readonly CheckBox chkDesktop = new ThemedCheckBox();
+        private readonly CheckBox chkTaskbar = new ThemedCheckBox();
+        private readonly Button btnAgree = new ThemedButton();
+        private readonly Button btnExit = new ThemedButton();
         private readonly Label lblLanguage = new Label();
         private readonly Label lblSubtitle = new Label();
         private readonly Label lblSetup = new Label();
