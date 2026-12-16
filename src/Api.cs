@@ -116,6 +116,8 @@ namespace ZentraManager
                     r.Ok = r.Codigo >= 200 && r.Codigo < 300;
                     r.Mensagem = I18n.T("http_ms", r.Codigo, r.Ms) + (r.Ok ? " | " + FirstAnswer(text) : " | " + ErrorMessage(text));
                     r.Causa = r.Ok ? "" : ErrorMessage(text);
+                    if (r.Codigo == 401 || r.Codigo == 403)
+                        r.Mensagem = I18n.T("provider_key_invalid", r.Codigo) + " " + r.Mensagem;
                 }
             }
             catch (WebException ex)
@@ -129,6 +131,8 @@ namespace ZentraManager
                         r.Codigo = (int)error.StatusCode;
                         r.Causa = ErrorMessage(ReadBody(error));
                         r.Mensagem = I18n.T("http_ms", r.Codigo, r.Ms) + " | " + r.Causa;
+                        if (r.Codigo == 401 || r.Codigo == 403)
+                            r.Mensagem = I18n.T("provider_key_invalid", r.Codigo) + " " + r.Mensagem;
                     }
                 }
                 else

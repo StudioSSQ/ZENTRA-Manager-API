@@ -59,6 +59,10 @@ if ($Test) {
     if (-not (Test-Path $accessScript)) { throw "Teste de acesso ausente: $accessScript" }
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $accessScript
     if ($LASTEXITCODE -ne 0) { throw "Teste de acesso ao roteador falhou com codigo $LASTEXITCODE" }
+    $chainsScript = Join-Path $root 'tests\router-chains.ps1'
+    if (-not (Test-Path $chainsScript)) { throw "Teste de cadeias ausente: $chainsScript" }
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $chainsScript
+    if ($LASTEXITCODE -ne 0) { throw "Teste de cadeias do roteador falhou com codigo $LASTEXITCODE" }
 }
 
 if ($Run) { Start-Process $out -WorkingDirectory $app }

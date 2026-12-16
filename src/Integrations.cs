@@ -69,6 +69,23 @@ namespace ZentraManager
             entry["limit"] = lim;
         }
 
+        // Capacidades do modelo no formato do opencode.json (schema oficial):
+        //   modalities.input  -> tipos aceitos ("text", "image")
+        //   attachment        -> aceita anexo/imagem na interface
+        //   tool_call         -> aceita chamadas de ferramenta
+        // Sem isso o OpenCode assume provedor customizado como somente texto e
+        // recusa a imagem antes de qualquer requisicao sair da maquina.
+        private static void ApplyCapabilities(Dictionary<string, object> entry, bool images, bool tools)
+        {
+            if (entry == null) return;
+            Dictionary<string, object> mod = new Dictionary<string, object>();
+            mod["input"] = images ? new string[] { "text", "image" } : new string[] { "text" };
+            mod["output"] = new string[] { "text" };
+            entry["modalities"] = mod;
+            entry["attachment"] = images;
+            if (tools) entry["tool_call"] = true;
+        }
+
         private static string Cap(string value)
         {
             if (string.IsNullOrEmpty(value)) return value;
@@ -128,9 +145,18 @@ namespace ZentraManager
                 if (limits == null) limits = new Dictionary<string, ModelLimit>(StringComparer.OrdinalIgnoreCase);
 
                 Dictionary<string, object> models = new Dictionary<string, object>();
+                bool anyImages = false;
+                bool anyTools = false;
+                foreach (Provider p in cfg.Cadeia)
+                {
+                    if (p == null) continue;
+                    if (p.SupportsImages) anyImages = true;
+                    if (p.SupportsTools) anyTools = true;
+                }
                 Dictionary<string, object> auto = new Dictionary<string, object>();
                 auto["name"] = "Auto (roteador ZENTRA)";
                 ApplyLimit(auto, "auto", limits);
+                ApplyCapabilities(auto, anyImages, anyTools);
                 models["auto"] = auto;
                 foreach (Provider p in cfg.Cadeia)
                 {
@@ -138,6 +164,7 @@ namespace ZentraManager
                     Dictionary<string, object> entry = new Dictionary<string, object>();
                     entry["name"] = Cap(p.Id) + " (via ZENTRA)";
                     ApplyLimit(entry, p.Id, limits);
+                    ApplyCapabilities(entry, p.SupportsImages, p.SupportsTools);
                     if (!entry.ContainsKey("limit") && !string.IsNullOrWhiteSpace(p.Model) && limits.ContainsKey(p.Model))
                     {
                         ModelLimit ml = limits[p.Model];
