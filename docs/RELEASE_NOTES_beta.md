@@ -1,8 +1,20 @@
 ## ⚠️ Versão Beta — pode conter bugs
 
-Esta é a primeira versão pública do **ZENTRA Manager**. O aplicativo está em fase **beta** e pode apresentar falhas, comportamentos inesperados ou erros de conexão com provedores de IA.
+Esta é uma versão pública em **beta** do **ZENTRA Manager**. O aplicativo está em fase **beta** e pode apresentar falhas, comportamentos inesperados ou erros de conexão com provedores de IA.
 
 **Use por sua conta e risco.** O autor e Studio SSQ não se responsabilizam por danos diretos ou indiretos, perda de dados, lucros cessantes ou prejuízos decorrentes do uso ou da incapacidade de usar este aplicativo. O software é distribuído sob a **GNU GPLv3**, sem garantia.
+
+### 🆕 Novidades da versão 1.0.0.3
+
+- **Roteador com vida própria:** o roteador continua no ar depois de fechar o ZENTRA Manager. Antes ele era encerrado 60 minutos depois de aberto pelo app.
+- **Subida automática:** ao abrir, o app confere o roteador e sobe de novo se estiver parado. O cabeçalho mostra "rodando (porta X)" ou "parado — clique em Conectar".
+- **Opções novas em Configurações → Geral** (todas desligadas por padrão):
+  - *Encerrar o roteador ao fechar o app* — para o roteador junto com o app;
+  - *Manter na bandeja ao fechar a janela* — o X esconde a janela e deixa o ícone na bandeja, com "Abrir ZENTRA Manager", "Parar roteador" e "Sair completamente";
+  - *Iniciar o roteador com o Windows* — cria `zentra-router.bat` na pasta Startup (inicia oculto) e `ZENTRA - Parar tudo.bat` na área de trabalho.
+- **Parar tudo sem abrir o app:** `ZENTRA - Parar tudo.bat` encerra o roteador pela linha de comando do processo do `router.ps1` na porta configurada.
+- **Aba API / Integração:** mostra o endpoint local e a chave de API, com botão de copiar.
+- **OpenCode:** sincronização de modelos no perfil do cliente e botões de administração em Configurações.
 
 ### 🐛 Encontrou um bug?
 
@@ -19,7 +31,7 @@ Falha de **segurança** não vai em Issue pública: use [Security](https://githu
 
 ### 📦 O que está incluído
 
-`ZENTRA-Manager-1.0.0-beta.1-portable.zip` contém a pasta `app` pronta para rodar:
+`ZENTRA-Manager-1.0.0.3-beta-portable.zip` contém a pasta `app` pronta para rodar:
 
 - `ZentraManagerAPI.exe` — interface (gerenciador de provedores);
 - `router\zentra-router.exe` — launcher do roteador local;
@@ -66,4 +78,5 @@ O gerenciador também preenche automaticamente o perfil de cliente compatível q
 - Sem instalador: atalhos na área de trabalho e fixação na barra de tarefas ficam por sua conta.
 - Interface em português e inglês; outros idiomas ainda não.
 - Catálogo dinâmico de modelos do Cloudflare depende da chave da conta.
-- O roteador precisa estar no ar para o aplicativo de conversa responder; parar o roteador interrompe as conversas em andamento.
+- O roteador só sobe sozinho no login do Windows se a opção *Iniciar o roteador com o Windows* estiver marcada em Configurações → Geral.
+- Parar o roteador interrompe as conversas em andamento.
