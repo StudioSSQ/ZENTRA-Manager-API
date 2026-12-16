@@ -47,6 +47,9 @@ Regras que valem para qualquer alteração neste repositório. Foram aprendidas 
 - Porta padrão 8765; o launcher recebe `--port`, `--config` e `--data-dir` explicitamente.
 - Sincronização com o app de conversa **falha fechada** quando a cadeia está vazia (protege aliases existentes).
 - Identidade pública `ZENTRA API`; o nome interno `custom_router` é mantido por compatibilidade com sessões já criadas.
+- Toda rota passa por `Test-RouterAccess` antes do despacho: aceita só `Host: 127.0.0.1:<porta>` (não `localhost`), recusa `Origin` e `Sec-Fetch-Site` com 403 e exige `Authorization: Bearer <token>` (de `data\state\router-token.txt`). A chave `local` só vale com `allow_legacy_key` ativo.
+- `GET /health`, `/` e `/status` sem token devolvem só o mínimo (`ok`, `engine`, `porta`), para confirmar que o roteador está no ar; o detalhe completo exige token.
+- Recusa responde 401/403 com `{"ok":false,"erro":"<rótulo fixo>"}`. O log registra só rótulo e rota — nunca cabeçalho, token ou segredo.
 
 ## 8. Escopo
 

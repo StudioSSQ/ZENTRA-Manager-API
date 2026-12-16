@@ -32,4 +32,6 @@ Welcome to ZENTRA Manager API. These Terms govern your use of the application an
 
 6. ACCEPTANCE
    By clicking "Agree", installing, or using ZENTRA Manager API, you declare that you have read, understood, and accepted all the terms and conditions described herein.
+
+   These Terms may be updated in future versions of the Application. Upon downloading and installing a new version, the User may be asked to review and accept the updated Terms. Refusal to accept the new Terms may prevent the use of new versions.
 ========================================================================

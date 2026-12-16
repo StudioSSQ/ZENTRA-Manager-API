@@ -64,6 +64,18 @@ try {
     $swAll = [Diagnostics.Stopwatch]::StartNew()
     $order = Get-ChainOrder $cfg $alias
 
+    # Detecao multimodal: se a requisicao contem imagem, filtra apenas provedores que suportam imagens
+    $isMultimodal = Is-Multimodal $body
+    Write-RouterLog $LogPath ("DEBUG multimodal: isMultimodal=$isMultimodal alias=$alias body_len=$($body.Length)")
+    if ($isMultimodal) {
+        $order = $order | Where-Object { $_.supports_images -eq $true }
+        if ($order.Count -eq 0) {
+            Write-JsonToContext $ctx 400 @{ error = @{ message = "Roteador: nenhum provedor da cadeia suporta imagem"; type = 'multimodal_no_provider' } }
+            return
+        }
+        Write-RouterLog $LogPath ("MULTIMODAL alias={0} :: {1} provedores suportam imagem" -f $alias, $order.Count)
+    }
+
     # 1a passada: so provedores fora de cooldown. Se todos estiverem em cooldown,
     # tenta a cadeia inteira (melhor tentar do que falhar de imediato).
     $state = Read-RouterState $StatePath

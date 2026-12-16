@@ -161,8 +161,30 @@ while ($listener.IsListening) {
         $path = $ctx.Request.Url.AbsolutePath
         $method = $ctx.Request.HttpMethod
 
+        # Porteiro aplicado a TODAS as rotas antes do despacho: Host, Origin/
+        # Sec-Fetch-Site e token. O log registra so rotulo e rota.
+        $acesso = Test-RouterAccess $ctx $Port $script:RouterTokenSecret $allowLegacyKey
+        $rotaPublica = ($method -eq 'GET' -and ($path -eq '/health' -or $path -eq '/' -or $path -eq '/status'))
+        if (-not $acesso.ok) {
+            if ($rotaPublica -and $acesso.motivo -eq 'token-ausente') {
+                Write-RouterLog $logPath ("ACESSO minimo rota={0} {1}" -f $method, $path)
+                Write-JsonToContext $ctx 200 @{
+                    ok     = $true
+                    engine = 'zentra-manager-router'
+                    porta  = $Port
+                }
+                continue
+            }
+            Write-RouterLog $logPath ("ACESSO negado status={0} motivo={1} rota={2} {3}" -f $acesso.status, $acesso.motivo, $method, $path)
+            Write-JsonToContext $ctx $acesso.status @{ ok = $false; erro = $acesso.motivo }
+            continue
+        }
+        if ($acesso.legado) {
+            Write-RouterLog $logPath ("ACESSO legado rota={0} {1}" -f $method, $path)
+        }
+
         # rotas administrativas e de status: atendidas aqui mesmo, rapidas
-        if ($method -eq 'GET' -and ($path -eq '/health' -or $path -eq '/' -or $path -eq '/status')) {
+        if ($rotaPublica) {
             Complete-Finished
             $state = Read-RouterState $statePath
             $now = Get-NowUnix

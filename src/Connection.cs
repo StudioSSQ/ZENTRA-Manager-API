@@ -68,15 +68,21 @@ namespace ZentraManager
 
         public static BridgeResult Sincronizar(ConfigStore cfg, string routerExe, bool force)
         {
+            return SincronizarEm(cfg, routerExe, force, GooseProviderFile(), true);
+        }
+
+        // Sincroniza para um arquivo de cliente explicito (usado pelo reparo e pelos testes).
+        public static BridgeResult SincronizarEm(ConfigStore cfg, string routerExe, bool force, string path, bool requireClientFolder)
+        {
             BridgeResult result = new BridgeResult();
-            string path = GooseProviderFile();
             try
             {
                 if (cfg == null || cfg.Cadeia == null || cfg.Cadeia.Count == 0) throw new InvalidDataException("no providers configured; synchronization blocked to preserve existing aliases");
-                if (!GooseExists()) throw new DirectoryNotFoundException("compatible client configuration not found");
+                if (requireClientFolder && !GooseExists()) throw new DirectoryNotFoundException("compatible client configuration not found");
                 if (!File.Exists(routerExe)) throw new FileNotFoundException("router launcher not found");
                 string json = Gerar(cfg, routerExe);
-                Directory.CreateDirectory(GooseProviderFolder());
+                string folder = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
                 if (File.Exists(path))
                 {
                     string current = File.ReadAllText(path, Encoding.UTF8);
@@ -100,29 +106,43 @@ namespace ZentraManager
             }
         }
 
-        public static bool Conectado()
+        public static bool Conectado(int expectedPort)
         {
+            int foundPort;
+            return InspectClient(GooseProviderFile(), expectedPort, out foundPort) == "ok";
+        }
+
+        // Confere o arquivo do cliente. Reason: ok, missing, invalid ou wrong-port.
+        public static string InspectClient(string path, int expectedPort, out int foundPort)
+        {
+            foundPort = 0;
             try
             {
-                string path = GooseProviderFile();
-                if (!File.Exists(path)) return false;
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return "missing";
                 Dictionary<string, object> d = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(path, Encoding.UTF8)) as Dictionary<string, object>;
-                if (d == null || !d.ContainsKey("display_name") || Convert.ToString(d["display_name"]) != AppInfo.Identificador) return false;
-                if (!d.ContainsKey("auth")) return false;
+                if (d == null || !d.ContainsKey("display_name") || Convert.ToString(d["display_name"]) != AppInfo.Identificador) return "invalid";
+                if (!d.ContainsKey("auth")) return "invalid";
                 Dictionary<string, object> auth = d["auth"] as Dictionary<string, object>;
-                if (auth == null || !auth.ContainsKey("command")) return false;
+                if (auth == null || !auth.ContainsKey("command")) return "invalid";
                 string expected = Path.GetFullPath(AppPaths.RouterExe);
                 string actual = Convert.ToString(auth["command"]);
-                if (!string.Equals(expected, Path.GetFullPath(actual), StringComparison.OrdinalIgnoreCase)) return false;
-                if (!d.ContainsKey("base_url")) return false;
+                string fullActual;
+                try { fullActual = Path.GetFullPath(actual); } catch { return "invalid"; }
+                if (!string.Equals(expected, fullActual, StringComparison.OrdinalIgnoreCase)) return "invalid";
+                if (!d.ContainsKey("base_url")) return "invalid";
                 string baseUrl = Convert.ToString(d["base_url"]);
-                if (!baseUrl.StartsWith("http://127.0.0.1:", StringComparison.OrdinalIgnoreCase) || !baseUrl.EndsWith("/v1/chat/completions", StringComparison.OrdinalIgnoreCase)) return false;
+                Uri u;
+                if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out u) || !string.Equals(u.Scheme, "http", StringComparison.OrdinalIgnoreCase) || u.Host != "127.0.0.1") return "invalid";
+                if (!u.AbsolutePath.EndsWith("/v1/chat/completions", StringComparison.OrdinalIgnoreCase)) return "invalid";
+                foundPort = u.Port;
+                if (u.Port != expectedPort) return "wrong-port";
                 object[] args = auth.ContainsKey("args") ? auth["args"] as object[] : null;
-                if (args == null) return false;
+                if (args == null) return "invalid";
                 string joined = string.Join("|", args);
-                return joined.Contains(AppPaths.ProvidersFile) && joined.Contains(AppPaths.DataFolder);
+                if (!joined.Contains(AppPaths.ProvidersFile) || !joined.Contains(AppPaths.DataFolder)) return "invalid";
+                return "ok";
             }
-            catch { return false; }
+            catch { return "invalid"; }
         }
 
         public static string OpenAiDetails(int port)
@@ -136,6 +156,8 @@ namespace ZentraManager
             {
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + port + "/health");
                 req.Method = "GET"; req.Proxy = null; req.Timeout = timeoutMs; req.ReadWriteTimeout = timeoutMs;
+                string token = AppPaths.ReadRouterToken();
+                if (!string.IsNullOrEmpty(token)) req.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
                 using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse()) return (int)resp.StatusCode == 200;
             }
             catch { return false; }
@@ -179,93 +201,49 @@ namespace ZentraManager
     {
         public static string DefaultConfigPath()
         {
-            string custom = Environment.GetEnvironmentVariable("ZENTRA_OPENCODE_CONFIG", EnvironmentVariableTarget.Process);
-            if (!string.IsNullOrEmpty(custom)) return custom;
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "opencode", "opencode.json");
+            return OpenCodeAdapter.DefaultConfigPath();
         }
 
         public static string DefaultBackupRoot()
         {
-            string custom = Environment.GetEnvironmentVariable("ZENTRA_BACKUP_ROOT", EnvironmentVariableTarget.Process);
-            if (!string.IsNullOrEmpty(custom)) return custom;
-            try
-            {
-                DirectoryInfo dir = new DirectoryInfo(AppPaths.BaseDir);
-                for (int i = 0; i < 5 && dir != null; i++)
-                {
-                    if (Directory.Exists(Path.Combine(dir.FullName, "00_SECRETARIA")))
-                        return Path.Combine(dir.FullName, "00_SECRETARIA", "Backups");
-                    dir = dir.Parent;
-                }
-            }
-            catch { }
-            return Path.Combine(AppPaths.Root, "backups");
-        }
-
-        private static string Cap(string value)
-        {
-            if (string.IsNullOrEmpty(value)) return value;
-            return char.ToUpperInvariant(value[0]) + value.Substring(1);
+            return OpenCodeAdapter.DefaultBackupRoot();
         }
 
         public static OpenCodeSyncResult Sync(ConfigStore cfg, string configPath, string backupRoot)
         {
+            return Sync(cfg, configPath, backupRoot, false);
+        }
+
+        // force=true reescreve somente baseURL e apiKey do provedor zentra; outros provedores nao sao tocados.
+        public static OpenCodeSyncResult Sync(ConfigStore cfg, string configPath, string backupRoot, bool force)
+        {
             OpenCodeSyncResult result = new OpenCodeSyncResult();
             try
             {
-                if (cfg == null || cfg.Cadeia == null || cfg.Cadeia.Count == 0)
-                    throw new InvalidDataException("no providers configured");
-                if (string.IsNullOrEmpty(configPath)) throw new ArgumentException("opencode path is empty");
-
-                Dictionary<string, object> root = new Dictionary<string, object>();
-                if (File.Exists(configPath))
+                OpenCodeAdapter adapter = new OpenCodeAdapter();
+                IntegrationPlan plan = adapter.BuildPlan(cfg, configPath, force);
+                if (plan.HasErrors)
                 {
-                    string raw = File.ReadAllText(configPath, Encoding.UTF8);
-                    Dictionary<string, object> parsed;
-                    try { parsed = new JavaScriptSerializer().DeserializeObject(raw) as Dictionary<string, object>; }
-                    catch (Exception ex) { throw new InvalidDataException("invalid JSON: " + ex.Message); }
-                    if (parsed == null) throw new InvalidDataException("invalid JSON: root must be an object");
-                    root = parsed;
+                    result.Ok = false;
+                    result.Message = plan.ErrorMessage;
+                    return result;
                 }
-
-                Dictionary<string, object> providerMap = root.ContainsKey("provider") ? root["provider"] as Dictionary<string, object> : null;
-                if (providerMap == null) { providerMap = new Dictionary<string, object>(); root["provider"] = providerMap; }
-                Dictionary<string, object> zentra = providerMap.ContainsKey("zentra") ? providerMap["zentra"] as Dictionary<string, object> : null;
-                if (zentra == null) { zentra = new Dictionary<string, object>(); providerMap["zentra"] = zentra; }
-                if (!zentra.ContainsKey("npm")) zentra["npm"] = "@ai-sdk/openai-compatible";
-                if (!zentra.ContainsKey("name")) zentra["name"] = "ZENTRA Manager";
-                Dictionary<string, object> options = zentra.ContainsKey("options") ? zentra["options"] as Dictionary<string, object> : null;
-                if (options == null) { options = new Dictionary<string, object>(); zentra["options"] = options; }
-                if (!options.ContainsKey("baseURL")) options["baseURL"] = "http://127.0.0.1:" + cfg.Porta + "/v1";
-                if (!options.ContainsKey("apiKey")) options["apiKey"] = "local";
-
-                Dictionary<string, object> models = new Dictionary<string, object>();
-                Dictionary<string, object> auto = new Dictionary<string, object>();
-                auto["name"] = "Auto (roteador ZENTRA)";
-                models["auto"] = auto;
-                foreach (Provider p in cfg.Cadeia)
+                adapter.Apply(plan, backupRoot);
+                if (plan.HasErrors)
                 {
-                    if (p == null || string.IsNullOrWhiteSpace(p.Id)) continue;
-                    Dictionary<string, object> entry = new Dictionary<string, object>();
-                    entry["name"] = Cap(p.Id) + " (via ZENTRA)";
-                    models[p.Id] = entry;
+                    result.Ok = false;
+                    result.Message = plan.ErrorMessage;
+                    return result;
                 }
-                zentra["models"] = models;
-
-                string json = new JavaScriptSerializer().Serialize(root) + "\r\n";
-
-                if (File.Exists(configPath))
-                {
-                    string backupDir = Path.Combine(string.IsNullOrEmpty(backupRoot) ? AppPaths.Root : backupRoot,
-                        "opencode_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
-                    Directory.CreateDirectory(backupDir);
-                    File.Copy(configPath, Path.Combine(backupDir, "opencode.json"), true);
-                    result.BackupPath = backupDir;
-                }
-
-                AppSettings.AtomicWrite(configPath, json);
-                result.Ok = true; result.Count = models.Count;
-                result.Message = "updated " + models.Count + " models";
+                // Count models from the plan
+                Dictionary<string, object> parsed = new JavaScriptSerializer().DeserializeObject(plan.NewContent) as Dictionary<string, object>;
+                Dictionary<string, object> provMap = parsed != null && parsed.ContainsKey("provider") ? parsed["provider"] as Dictionary<string, object> : null;
+                Dictionary<string, object> zentra = provMap != null && provMap.ContainsKey("zentra") ? provMap["zentra"] as Dictionary<string, object> : null;
+                Dictionary<string, object> models = zentra != null && zentra.ContainsKey("models") ? zentra["models"] as Dictionary<string, object> : null;
+                result.Ok = true;
+                result.Count = models != null ? models.Count : 0;
+                result.Message = "updated " + result.Count + " models";
+                result.BackupPath = plan.BackupPath ?? "";
                 return result;
             }
             catch (Exception ex)

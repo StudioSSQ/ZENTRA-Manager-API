@@ -28,7 +28,7 @@ $files = Get-ChildItem -Path $src -Filter '*.cs' -File | ForEach-Object { $_.Ful
 & $csc /nologo /target:winexe /optimize+ /platform:anycpu /codepage:65001 `
     /win32icon:"$app\assets\zentra.ico" `
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
-    /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
+    /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Management.dll `
     "/out:$out" $files 2>&1 | Out-String | Write-Host
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw "Falha ao compilar $out" }
 
@@ -55,6 +55,10 @@ if ($Test) {
     $result = Join-Path $testHome 'selftest.txt'
     if (Test-Path $result) { Get-Content $result -Encoding UTF8 }
     if ($testExit -ne 0) { throw "Autoteste falhou com codigo $testExit" }
+    $accessScript = Join-Path $root 'tests\router-access.ps1'
+    if (-not (Test-Path $accessScript)) { throw "Teste de acesso ausente: $accessScript" }
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $accessScript
+    if ($LASTEXITCODE -ne 0) { throw "Teste de acesso ao roteador falhou com codigo $LASTEXITCODE" }
 }
 
 if ($Run) { Start-Process $out -WorkingDirectory $app }

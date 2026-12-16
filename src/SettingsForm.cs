@@ -1,8 +1,12 @@
 // Configuracoes gerais, diagnostico opcional e atualizacoes.
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Net;
+using System.Text;
 using System.Threading;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 namespace ZentraManager
@@ -15,53 +19,161 @@ namespace ZentraManager
         private readonly Action refreshAction;
         private readonly Action clearCooldownsAction;
         private readonly Action stopRouterAction;
-        private readonly ComboBox cboLanguage = new ComboBox();
+        private readonly Action repairAction;
+        private readonly ComboBox cboLanguage = new ThemedComboBox();
         private readonly TextBox txtData = Ui.TextBox(false);
-        private readonly CheckBox chkDesktop = new CheckBox();
-        private readonly CheckBox chkTaskbar = new CheckBox();
-        private readonly CheckBox chkLogs = new CheckBox();
-        private readonly CheckBox chkUpdates = new CheckBox();
-        private readonly CheckBox chkCloseRouter = new CheckBox();
-        private readonly CheckBox chkTray = new CheckBox();
-        private readonly CheckBox chkStartup = new CheckBox();
+        private readonly CheckBox chkDesktop = new ThemedCheckBox();
+        private readonly CheckBox chkTaskbar = new ThemedCheckBox();
+        private readonly CheckBox chkLogs = new ThemedCheckBox();
+        private readonly CheckBox chkUpdates = new ThemedCheckBox();
+        private readonly CheckBox chkCloseRouter = new ThemedCheckBox();
+        private readonly CheckBox chkTray = new ThemedCheckBox();
+        private readonly CheckBox chkStartup = new ThemedCheckBox();
+        private readonly CheckBox chkShowTooltips = new ThemedCheckBox();
         private readonly Label lblUpdate = new Label();
         private readonly Button btnCheck = Ui.Button(I18n.T("check_now"), false, 150);
         private readonly TextBox txtApiUrl = Ui.TextBox(false);
         private readonly TextBox txtApiToken = Ui.TextBox(false);
-        private readonly CheckBox chkShowToken = new CheckBox();
+        private readonly CheckBox chkShowToken = new ThemedCheckBox();
         private readonly Button btnCopyUrl = Ui.Button(I18n.T("api_copy_url"), false, 130);
         private readonly Button btnCopyToken = Ui.Button(I18n.T("api_copy_key"), false, 130);
+        private readonly Button btnRotateKey = Ui.Button(I18n.T("api_rotate_key"), false, 150);
+        private readonly ToolTip tips = Ui.Tips();
         private readonly Label lblTokenStatus = new Label();
         private string apiToken = "";
         private bool checking;
+        private readonly ComboBox cboTheme = new ThemedComboBox();
+        private readonly Button btnThemeBackground = Ui.Button("", false, 86);
+        private readonly Button btnThemeText = Ui.Button("", false, 86);
+        private readonly Button btnThemeAccent = Ui.Button("", false, 86);
+        private readonly Label lblThemeBackground = new Label();
+        private readonly Label lblThemeText = new Label();
+        private readonly Label lblThemeAccent = new Label();
+        private readonly Label lblThemeContrast = new Label();
+        private readonly Button btnThemeReset = Ui.Button(I18n.T("theme_restore"), false, 160);
+        private Color customBg = Color.FromArgb(30, 30, 30);
+        private Color customText = Color.FromArgb(230, 230, 230);
+        private Color customAccent = Color.FromArgb(37, 99, 235);
 
-        public SettingsForm(ConfigStore config, Action connect = null, Action openDataFolder = null, Action refresh = null, Action clearCooldowns = null, Action stopRouter = null)
+        public SettingsForm(ConfigStore config, Action connect = null, Action openDataFolder = null, Action refresh = null, Action clearCooldowns = null, Action stopRouter = null, Action repair = null)
         {
             cfg = config;
             connectAction = connect; openDataFolderAction = openDataFolder; refreshAction = refresh;
-            clearCooldownsAction = clearCooldowns; stopRouterAction = stopRouter;
+            clearCooldownsAction = clearCooldowns; stopRouterAction = stopRouter; repairAction = repair;
             Text = I18n.T("settings"); Ui.SetIcon(this);
             StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(720, 520); MinimumSize = new Size(620, 460);
-            Font = new Font("Segoe UI", 9F); BackColor = Color.White; Padding = new Padding(12);
+            Font = new Font("Segoe UI", 9F); BackColor = Ui.Background; Padding = new Padding(12);
+            InitThemeFields();
 
             TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48)); Controls.Add(root);
-            TabControl tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(15, 5), ItemSize = new Size(120, 30), SizeMode = TabSizeMode.Fixed, Name = "tabsSettings" }; root.Controls.Add(tabs, 0, 0);
-            tabs.TabPages.Add(GeneralTab()); tabs.TabPages.Add(DiagnosticsTab()); tabs.TabPages.Add(UpdatesTab());
+            TabControl tabs = new ThemedTabControl { Dock = DockStyle.Fill, Padding = new Point(15, 5), ItemSize = new Size(120, 30), SizeMode = TabSizeMode.Fixed, Name = "tabsSettings" }; root.Controls.Add(tabs, 0, 0);
+            tabs.TabPages.Add(GeneralTab()); tabs.TabPages.Add(AppearanceTab()); tabs.TabPages.Add(DiagnosticsTab()); tabs.TabPages.Add(UpdatesTab());
             TabPage apiPage = ApiTab(); tabs.TabPages.Add(apiPage);
             tabs.SelectedIndexChanged += delegate { if (ReferenceEquals(tabs.SelectedTab, apiPage)) RefreshToken(); };
 
             FlowLayoutPanel buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
             root.Controls.Add(buttons, 0, 1);
             Button save = Ui.Button(I18n.T("save"), true, 110); save.Name = "btnSettingsSave"; buttons.Controls.Add(save);
+            tips.SetToolTip(save, I18n.T("tip_settings_save"));
             Button cancel = Ui.Button(I18n.T("cancel"), false, 110); cancel.DialogResult = DialogResult.Cancel; buttons.Controls.Add(cancel);
             AcceptButton = save; CancelButton = cancel;
             save.Click += delegate { SaveSettings(); };
+            Ui.ApplyTheme(this);
+            UpdateThemeControls();
+        }
+
+        private void InitThemeFields()
+        {
+            if (!Ui.TryParseHex(AppSettings.Current.ThemeCustomBackground, out customBg)) Ui.TryParseHex(Ui.DefaultCustomBackground, out customBg);
+            if (!Ui.TryParseHex(AppSettings.Current.ThemeCustomText, out customText)) Ui.TryParseHex(Ui.DefaultCustomText, out customText);
+            if (!Ui.TryParseHex(AppSettings.Current.ThemeCustomAccent, out customAccent)) Ui.TryParseHex(Ui.DefaultCustomAccent, out customAccent);
+            btnThemeBackground.Name = "btnThemeBackground"; btnThemeBackground.Tag = "swatch";
+            btnThemeText.Name = "btnThemeText"; btnThemeText.Tag = "swatch";
+            btnThemeAccent.Name = "btnThemeAccent"; btnThemeAccent.Tag = "swatch";
+            btnThemeBackground.Click += delegate { customBg = PickColor(I18n.T("theme_choose_background"), customBg); UpdateThemeControls(); };
+            btnThemeText.Click += delegate { customText = PickColor(I18n.T("theme_choose_text"), customText); UpdateThemeControls(); };
+            btnThemeAccent.Click += delegate { customAccent = PickColor(I18n.T("theme_choose_accent"), customAccent); UpdateThemeControls(); };
+            btnThemeReset.Click += delegate
+            {
+                cboTheme.SelectedIndex = (int)TemaApp.Escuro;
+                Ui.TryParseHex(Ui.DefaultCustomBackground, out customBg);
+                Ui.TryParseHex(Ui.DefaultCustomText, out customText);
+                Ui.TryParseHex(Ui.DefaultCustomAccent, out customAccent);
+                UpdateThemeControls();
+            };
+        }
+
+        private Color PickColor(string title, Color current)
+        {
+            using (ColorDialog dialog = new ColorDialog())
+            {
+                dialog.FullOpen = true;
+                dialog.Color = current;
+                if (dialog.ShowDialog(this) != DialogResult.OK) return current;
+                return dialog.Color;
+            }
+        }
+
+        private TabPage AppearanceTab()
+        {
+            TabPage page = new TabPage(I18n.T("settings_appearance"));
+            page.Name = "tabSettingsAppearance"; page.Padding = new Padding(18); page.BackColor = Ui.Background;
+            TableLayoutPanel table = BaseTable(page);
+            AddLabel(table, 0, I18n.T("theme_label"));
+            cboTheme.Name = "cboTheme"; cboTheme.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboTheme.Items.AddRange(new object[] { I18n.T("theme_dark"), I18n.T("theme_light"), I18n.T("theme_custom") });
+            cboTheme.SelectedIndex = (int)AppSettings.Current.Theme;
+            cboTheme.Dock = DockStyle.Top;
+            cboTheme.SelectedIndexChanged += delegate { UpdateThemeControls(); };
+            table.Controls.Add(cboTheme, 1, 0);
+            AddWrapped(table, 1, I18n.T("theme_help"));
+            AddThemeRow(table, 2, I18n.T("theme_background"), btnThemeBackground, lblThemeBackground);
+            AddThemeRow(table, 3, I18n.T("theme_text"), btnThemeText, lblThemeText);
+            AddThemeRow(table, 4, I18n.T("theme_accent"), btnThemeAccent, lblThemeAccent);
+            lblThemeContrast.AutoSize = true; lblThemeContrast.MaximumSize = new Size(520, 0);
+            lblThemeContrast.ForeColor = Ui.Warning; lblThemeContrast.Name = "lblThemeContrast"; lblThemeContrast.Margin = new Padding(0, 6, 0, 10);
+            table.Controls.Add(lblThemeContrast, 1, 5);
+            btnThemeReset.Name = "btnThemeReset"; table.Controls.Add(btnThemeReset, 1, 6);
+            return page;
+        }
+
+        private void AddThemeRow(TableLayoutPanel table, int row, string label, Button swatch, Label hex)
+        {
+            AddLabel(table, row, label);
+            FlowLayoutPanel line = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 4) };
+            swatch.Width = 86; swatch.Height = 27; swatch.Margin = new Padding(0, 0, 8, 0);
+            hex.AutoSize = true; hex.ForeColor = Ui.Muted; hex.Margin = new Padding(0, 6, 0, 0);
+            line.Controls.Add(swatch); line.Controls.Add(hex);
+            table.Controls.Add(line, 1, row);
+        }
+
+        private void UpdateThemeControls()
+        {
+            bool custom = cboTheme.SelectedIndex == (int)TemaApp.Personalizado;
+            btnThemeBackground.Enabled = custom; btnThemeText.Enabled = custom; btnThemeAccent.Enabled = custom;
+            btnThemeBackground.BackColor = customBg; btnThemeText.BackColor = customText; btnThemeAccent.BackColor = customAccent;
+            btnThemeBackground.FlatAppearance.BorderColor = Ui.Border;
+            btnThemeText.FlatAppearance.BorderColor = Ui.Border;
+            btnThemeAccent.FlatAppearance.BorderColor = Ui.Border;
+            lblThemeBackground.Text = Ui.ToHex(customBg);
+            lblThemeText.Text = Ui.ToHex(customText);
+            lblThemeAccent.Text = Ui.ToHex(customAccent);
+            string warning = "";
+            if (custom)
+            {
+                double bgText = Ui.ContrastRatio(customBg, customText);
+                double accentText = Ui.ContrastRatio(customAccent, Ui.TextOnAccent(customAccent));
+                double worst = Math.Min(bgText, accentText);
+                if (worst < 4.5)
+                    warning = bgText <= accentText ? I18n.T("theme_contrast_warning", bgText.ToString("0.0")) : I18n.T("theme_contrast_warning_accent", accentText.ToString("0.0"));
+            }
+            lblThemeContrast.Text = warning;
         }
 
         private TabPage GeneralTab()
         {
-            TabPage page = new TabPage(I18n.T("settings_general")); page.BackColor = Color.White; page.Padding = new Padding(18);
+            TabPage page = new TabPage(I18n.T("settings_general")); page.BackColor = Ui.Background; page.Padding = new Padding(18);
             TableLayoutPanel table = BaseTable(page);
             AddLabel(table, 0, I18n.T("language"));
             cboLanguage.Name = "cboSettingsLanguage"; cboLanguage.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -73,7 +185,9 @@ namespace ZentraManager
             txtData.Name = "txtDataFolder"; txtData.Text = AppPaths.DataFolder; txtData.Dock = DockStyle.Fill; data.Controls.Add(txtData);
             FlowLayoutPanel dataButtons = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, Margin = new Padding(0) };
             Button browse = Ui.Button(I18n.T("browse"), false, 95); browse.Name = "btnBrowseData"; browse.Margin = new Padding(6, 2, 0, 0); dataButtons.Controls.Add(browse);
+            tips.SetToolTip(browse, I18n.T("tip_browse_data"));
             Button openFolder = Ui.Button(I18n.T("open_folder"), false, 150); openFolder.Name = "btnOpenDataFolderField"; openFolder.Margin = new Padding(6, 2, 0, 0); dataButtons.Controls.Add(openFolder);
+            tips.SetToolTip(openFolder, I18n.T("tip_open_data_folder"));
             data.Controls.Add(dataButtons);
             table.Controls.Add(data, 1, 2); AddWrapped(table, 3, I18n.T("data_folder_help"));
             openFolder.Click += delegate
@@ -94,6 +208,7 @@ namespace ZentraManager
             chkTaskbar.Name = "chkSettingsTaskbar"; chkTaskbar.Text = I18n.T("pin_taskbar"); chkTaskbar.AutoSize = true;
             chkTaskbar.Checked = AppSettings.Current.TaskbarShortcut; table.Controls.Add(chkTaskbar, 1, 5);
             Button terms = Ui.Button(I18n.T("view_terms"), false, 190); terms.Name = "btnViewTerms"; table.Controls.Add(terms, 1, 6);
+            tips.SetToolTip(terms, I18n.T("tip_view_terms"));
             terms.Click += delegate
             {
                 using (TermosForm termsForm = new TermosForm(true)) termsForm.ShowDialog(this);
@@ -105,12 +220,14 @@ namespace ZentraManager
             chkTray.Checked = AppSettings.Current.KeepInTray; table.Controls.Add(chkTray, 1, 8);
             chkStartup.Name = "chkStartWithWindows"; chkStartup.Text = I18n.T("start_with_windows"); chkStartup.AutoSize = true;
             chkStartup.Checked = AppSettings.Current.StartWithWindows; table.Controls.Add(chkStartup, 1, 9);
+            chkShowTooltips.Name = "chkShowTooltips"; chkShowTooltips.Text = I18n.T("show_tooltips"); chkShowTooltips.AutoSize = true;
+            chkShowTooltips.Checked = AppSettings.Current.ShowTooltips; table.Controls.Add(chkShowTooltips, 1, 10);
             return page;
         }
 
         private TabPage DiagnosticsTab()
         {
-            TabPage page = new TabPage(I18n.T("settings_diagnostics")); page.BackColor = Color.White; page.Padding = new Padding(18);
+            TabPage page = new TabPage(I18n.T("settings_diagnostics")); page.BackColor = Ui.Background; page.Padding = new Padding(18);
             TableLayoutPanel table = BaseTable(page);
             chkLogs.Name = "chkLogsEnabled"; chkLogs.Text = I18n.T("logs_enabled"); chkLogs.AutoSize = true; chkLogs.Checked = AppSettings.Current.LogsEnabled;
             table.Controls.Add(chkLogs, 0, 0); table.SetColumnSpan(chkLogs, 2);
@@ -124,6 +241,8 @@ namespace ZentraManager
             Button refresh = Ui.Button(I18n.T("refresh"), false, 150); refresh.Name = "btnRefreshStateSettings"; buttons.Controls.Add(refresh);
             Button clearCooldowns = Ui.Button(I18n.T("clear_cooldowns"), false, 150); clearCooldowns.Name = "btnClearCooldownsSettings"; buttons.Controls.Add(clearCooldowns);
             Button stop = Ui.Button(I18n.T("stop_router"), false, 140); stop.Name = "btnStopRouterSettings"; buttons.Controls.Add(stop);
+            Button repair = Ui.Button(I18n.T("repair"), true, 170); repair.Name = "btnRepairSettings"; buttons.Controls.Add(repair);
+            repair.Click += delegate { if (repairAction != null) repairAction(); };
             open.Click += delegate { AppPaths.EnsureDataFolders(); System.Diagnostics.Process.Start("explorer.exe", AppPaths.LogsFolder); };
             export.Click += delegate { ReportExporter.Export(this, cfg); };
             clear.Click += delegate { Diagnostics.ClearRecent(); Diagnostics.Record("diagnostics", "session_cleared", "memory only"); };
@@ -135,7 +254,7 @@ namespace ZentraManager
 
         private TabPage UpdatesTab()
         {
-            TabPage page = new TabPage(I18n.T("settings_updates")); page.BackColor = Color.White; page.Padding = new Padding(18);
+            TabPage page = new TabPage(I18n.T("settings_updates")); page.BackColor = Ui.Background; page.Padding = new Padding(18);
             TableLayoutPanel table = BaseTable(page);
             chkUpdates.Name = "chkAutoUpdate"; chkUpdates.Text = I18n.T("auto_update"); chkUpdates.AutoSize = true; chkUpdates.Checked = AppSettings.Current.AutoUpdate;
             table.Controls.Add(chkUpdates, 0, 0); table.SetColumnSpan(chkUpdates, 2);
@@ -152,8 +271,9 @@ namespace ZentraManager
         private TabPage ApiTab()
         {
             TabPage page = new TabPage(I18n.T("settings_api"));
-            page.Name = "tabSettingsApi"; page.BackColor = Color.White; page.Padding = new Padding(18);
-            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 10 };
+            page.Name = "tabSettingsApi"; page.BackColor = Ui.Background; page.Padding = new Padding(18);
+            page.AutoScroll = true;
+            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 20 };
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             page.Controls.Add(table);
 
@@ -165,6 +285,7 @@ namespace ZentraManager
             txtApiUrl.Name = "txtApiEndpoint"; txtApiUrl.ReadOnly = true; txtApiUrl.Text = baseUrl; txtApiUrl.Dock = DockStyle.Fill;
             btnCopyUrl.Name = "btnCopyApiUrl"; btnCopyUrl.Dock = DockStyle.Right; btnCopyUrl.Margin = new Padding(0);
             btnCopyUrl.Click += delegate { CopyText(baseUrl); };
+            tips.SetToolTip(btnCopyUrl, I18n.T("tip_copy_url"));
             urlPanel.Controls.Add(txtApiUrl);
             urlPanel.Controls.Add(btnCopyUrl);
             table.Controls.Add(urlPanel, 0, 1);
@@ -176,7 +297,12 @@ namespace ZentraManager
             txtApiToken.PasswordChar = '•';
             btnCopyToken.Name = "btnCopyApiToken"; btnCopyToken.Dock = DockStyle.Right; btnCopyToken.Margin = new Padding(0);
             btnCopyToken.Click += delegate { if (apiToken.Length > 0) CopyText(apiToken); };
+            tips.SetToolTip(btnCopyToken, I18n.T("tip_copy_key"));
+            btnRotateKey.Name = "btnRotateApiToken"; btnRotateKey.Dock = DockStyle.Right; btnRotateKey.Margin = new Padding(0, 0, 6, 0);
+            btnRotateKey.Click += delegate { RotateKey(); };
+            tips.SetToolTip(btnRotateKey, I18n.T("tip_rotate_key"));
             tokenPanel.Controls.Add(txtApiToken);
+            tokenPanel.Controls.Add(btnRotateKey);
             tokenPanel.Controls.Add(btnCopyToken);
             table.Controls.Add(tokenPanel, 0, 3);
 
@@ -188,20 +314,352 @@ namespace ZentraManager
             lblTokenStatus.ForeColor = Ui.Muted; lblTokenStatus.Margin = new Padding(0, 0, 0, 14);
             table.Controls.Add(lblTokenStatus, 0, 5);
 
-            Label helpOpenCode = new Label { Text = I18n.T("api_help_opencode"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6) };
-            table.Controls.Add(helpOpenCode, 0, 6);
-            Label helpLegacy = new Label { Text = I18n.T("api_help_legacy"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6) };
-            table.Controls.Add(helpLegacy, 0, 7);
+            table.Controls.Add(MakeSeparator(), 0, 6);
 
-            FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 6, 0, 0) };
-            table.Controls.Add(actions, 0, 8);
-            Button sync = Ui.Button(I18n.T("api_sync_opencode"), false, 310); sync.Name = "btnSyncOpencode"; actions.Controls.Add(sync);
-            Button connect = Ui.Button(I18n.T("connect"), false, 248); connect.Name = "btnConnectChat"; actions.Controls.Add(connect);
+            FlowLayoutPanel topActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 6, 0, 8) };
+            Button syncAll = Ui.Button(I18n.T("integration_sync_all"), false, 260); syncAll.Name = "btnSyncAllIntegrations"; topActions.Controls.Add(syncAll);
+            Button addUnknown = Ui.Button(I18n.T("integration_add_unknown"), false, 260); addUnknown.Name = "btnAddUnknownIntegration"; topActions.Controls.Add(addUnknown);
+            table.Controls.Add(topActions, 0, 7);
+
+            DataGridView grid = new DataGridView();
+            grid.Name = "gridIntegrations";
+            grid.Dock = DockStyle.Top;
+            grid.Height = 120;
+            grid.AllowUserToAddRows = false;
+            grid.AllowUserToDeleteRows = false;
+            grid.ReadOnly = true;
+            grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            grid.MultiSelect = false;
+            grid.RowHeadersVisible = false;
+            grid.AutoGenerateColumns = false;
+            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colApp", HeaderText = I18n.T("integration_col_app"), Width = 140 });
+            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colStatus", HeaderText = I18n.T("integration_col_status"), Width = 140 });
+            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colId", HeaderText = "Id", Width = 0, Visible = false });
+            table.Controls.Add(grid, 0, 8);
+
+            FlowLayoutPanel clientActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 8, 0, 8) };
+            Button btnDiff = Ui.Button(I18n.T("integration_diff"), false, 120); btnDiff.Name = "btnIntegrationDiff"; clientActions.Controls.Add(btnDiff);
+            Button btnSync = Ui.Button(I18n.T("integration_sync"), false, 120); btnSync.Name = "btnIntegrationSync"; clientActions.Controls.Add(btnSync);
+            Button btnRevert = Ui.Button(I18n.T("integration_revert"), false, 120); btnRevert.Name = "btnIntegrationRevert"; clientActions.Controls.Add(btnRevert);
+            table.Controls.Add(clientActions, 0, 9);
+
+            table.Controls.Add(MakeSeparator(), 0, 10);
+
+            GroupBox limitsBox = new ThemedGroupBox { Text = I18n.T("integration_limits_title"), Dock = DockStyle.Top, Height = 200, Padding = new Padding(12), Margin = new Padding(0, 0, 0, 8) };
+            TableLayoutPanel limitsTable = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+            limitsTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            limitsTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            limitsTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            limitsBox.Controls.Add(limitsTable);
+            DataGridView limitsGrid = new DataGridView();
+            limitsGrid.Name = "gridLimits";
+            limitsGrid.Dock = DockStyle.Fill;
+            limitsGrid.AllowUserToAddRows = false;
+            limitsGrid.RowHeadersVisible = false;
+            limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitModel", HeaderText = "Modelo", Width = 180 });
+            limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitContext", HeaderText = I18n.T("integration_limits_context"), Width = 140 });
+            limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitOutput", HeaderText = I18n.T("integration_limits_output"), Width = 140 });
+            limitsTable.Controls.Add(limitsGrid, 0, 0);
+            FlowLayoutPanel limitsButtons = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
+            Button btnSaveLimits = Ui.Button(I18n.T("integration_limits_save"), true, 140); btnSaveLimits.Name = "btnSaveLimits"; limitsButtons.Controls.Add(btnSaveLimits);
+            Label limitsHelp = new Label { Text = I18n.T("integration_limits_help"), AutoSize = true, MaximumSize = new Size(520, 0), ForeColor = Ui.Muted, Margin = new Padding(8, 6, 0, 0) };
+            limitsButtons.Controls.Add(limitsHelp);
+            limitsTable.Controls.Add(limitsButtons, 0, 1);
+            table.Controls.Add(limitsBox, 0, 11);
+
+            table.Controls.Add(MakeSeparator(), 0, 12);
+
+            Label helpOpenCode = new Label { Text = I18n.T("api_help_opencode"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 6, 0, 6) };
+            table.Controls.Add(helpOpenCode, 0, 13);
+            Label helpLegacy = new Label { Text = I18n.T("api_help_legacy"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6) };
+            table.Controls.Add(helpLegacy, 0, 14);
+
+            FlowLayoutPanel helpActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 6, 0, 0) };
+            Button sync = Ui.Button(I18n.T("api_sync_opencode"), false, 310); sync.Name = "btnSyncOpencode"; helpActions.Controls.Add(sync);
+            Button connect = Ui.Button(I18n.T("connect"), false, 248); connect.Name = "btnConnectChat"; helpActions.Controls.Add(connect);
             sync.Click += delegate { SyncOpenCode(); };
+            tips.SetToolTip(sync, I18n.T("tip_sync_models"));
             connect.Click += delegate { if (connectAction != null) connectAction(); };
+            tips.SetToolTip(connect, I18n.T("tip_connect"));
+            table.Controls.Add(helpActions, 0, 15);
+
+            List<IntegrationRow> rows = new List<IntegrationRow>();
+            rows.Add(new IntegrationRow { Id = "opencode", Name = "OpenCode", Adapter = new OpenCodeAdapter(), Path = OpenCodeAdapter.DefaultConfigPath() });
+            rows.Add(new IntegrationRow { Id = "goose", Name = "Goose", Adapter = new GooseAdapter(), Path = GooseAdapter.DefaultConfigPath() });
+
+            Action refreshGrid = delegate
+            {
+                grid.Rows.Clear();
+                foreach (IntegrationRow row in rows)
+                {
+                    string status;
+                    if (!row.Adapter.IsDetected()) status = I18n.T("integration_status_not_detected");
+                    else
+                    {
+                        status = I18n.T("integration_status_detected");
+                        try
+                        {
+                            if (File.Exists(row.Path))
+                            {
+                                status = I18n.T("integration_status_detected");
+                            }
+                        }
+                        catch { }
+                    }
+                    grid.Rows.Add(row.Name, status, row.Id);
+                }
+            };
+            refreshGrid();
+
+            Action<IntegrationRow> doSync = delegate(IntegrationRow row)
+            {
+                try
+                {
+                    ConfigStore current = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                    IntegrationPlan plan = row.Adapter.BuildPlan(current, row.Path);
+                    if (plan.HasErrors)
+                    {
+                        UiMessageBox.Show(this, I18n.T("integration_sync_failed", row.Name, plan.ErrorMessage), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    row.Adapter.Apply(plan, row.Adapter is OpenCodeAdapter ? OpenCodeAdapter.DefaultBackupRoot() : GooseAdapter.DefaultBackupRoot());
+                    if (plan.HasErrors)
+                    {
+                        UiMessageBox.Show(this, I18n.T("integration_sync_failed", row.Name, plan.ErrorMessage), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    UiMessageBox.Show(this, I18n.T("integration_sync_ok", row.Name), I18n.T("settings_integrations"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    refreshGrid();
+                }
+                catch (Exception ex)
+                {
+                    UiMessageBox.Show(this, I18n.T("integration_sync_failed", row.Name, Diagnostics.Sanitize(ex.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            };
+
+            syncAll.Click += delegate
+            {
+                foreach (IntegrationRow row in rows)
+                {
+                    if (row.Adapter.IsDetected()) doSync(row);
+                }
+                refreshGrid();
+            };
+
+            addUnknown.Click += delegate
+            {
+                using (Form dlg = new Form())
+                {
+                    dlg.Text = I18n.T("integration_custom_title");
+                    dlg.ClientSize = new Size(420, 180);
+                    dlg.StartPosition = FormStartPosition.CenterParent;
+                    dlg.BackColor = Ui.Background; dlg.ForeColor = Ui.Ink;
+                    Label l1 = new Label { Text = I18n.T("integration_custom_name"), AutoSize = true, Location = new Point(12, 12) };
+                    TextBox t1 = Ui.TextBox(false); t1.Location = new Point(12, 32); t1.Width = 396;
+                    Label l2 = new Label { Text = I18n.T("integration_custom_path"), AutoSize = true, Location = new Point(12, 62) };
+                    TextBox t2 = Ui.TextBox(false); t2.Location = new Point(12, 82); t2.Width = 396;
+                    Button ok = Ui.Button(I18n.T("save"), true, 100); ok.Location = new Point(308, 130); ok.DialogResult = DialogResult.OK;
+                    dlg.Controls.Add(l1); dlg.Controls.Add(t1); dlg.Controls.Add(l2); dlg.Controls.Add(t2); dlg.Controls.Add(ok);
+                    dlg.AcceptButton = ok;
+                    Ui.ApplyTheme(dlg);
+                    if (dlg.ShowDialog(this) == DialogResult.OK)
+                    {
+                        try
+                        {
+                            AppPaths.EnsureDataFolders();
+                            string file = Path.Combine(AppPaths.DataFolder, "custom_integrations.json");
+                            List<Dictionary<string, string>> list = new List<Dictionary<string, string>>();
+                            if (File.Exists(file))
+                            {
+                                try
+                                {
+                                    JavaScriptSerializer ser = new JavaScriptSerializer();
+                                    list = ser.Deserialize<List<Dictionary<string, string>>>(File.ReadAllText(file, Encoding.UTF8));
+                                    if (list == null) list = new List<Dictionary<string, string>>();
+                                }
+                                catch { list = new List<Dictionary<string, string>>(); }
+                            }
+                            Dictionary<string, string> entry = new Dictionary<string, string>();
+                            entry["name"] = t1.Text.Trim();
+                            entry["path"] = t2.Text.Trim();
+                            list.Add(entry);
+                            string json = new JavaScriptSerializer().Serialize(list);
+                            AppSettings.AtomicWrite(file, json);
+                            if (AppSettings.Current != null && AppSettings.Current.LogsEnabled)
+                            {
+                                try
+                                {
+                                    string line = "{\"type\":\"custom_integration\",\"name\":\"" + Diagnostics.Sanitize(t1.Text.Trim()) + "\"}";
+                                    File.AppendAllText(Path.Combine(AppPaths.DataFolder, "event_log.jsonl"), line + "\n", new UTF8Encoding(false));
+                                }
+                                catch { }
+                            }
+                            UiMessageBox.Show(this, I18n.T("integration_custom_saved", file), I18n.T("settings_integrations"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        catch (Exception ex)
+                        {
+                            UiMessageBox.Show(this, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        }
+                    }
+                }
+            };
+
+            btnDiff.Click += delegate
+            {
+                if (grid.CurrentRow == null) return;
+                string id = Convert.ToString(grid.CurrentRow.Cells["colId"].Value);
+                IntegrationRow row = null;
+                foreach (IntegrationRow r in rows) if (r.Id == id) { row = r; break; }
+                if (row == null) return;
+                try
+                {
+                    ConfigStore current = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                    IntegrationPlan plan = row.Adapter.BuildPlan(current, row.Path);
+                    if (plan.HasErrors)
+                    {
+                        UiMessageBox.Show(this, plan.ErrorMessage, I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    using (Form dlg = new Form())
+                    {
+                        dlg.Text = I18n.T("integration_diff_title");
+                        dlg.ClientSize = new Size(600, 400);
+                        dlg.StartPosition = FormStartPosition.CenterParent;
+                        dlg.BackColor = Ui.Background;
+                        TextBox txt = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, Dock = DockStyle.Fill, Font = new Font("Consolas", 9F), Text = string.IsNullOrEmpty(plan.PreviewText) ? I18n.T("integration_diff_empty") : plan.PreviewText };
+                        dlg.Controls.Add(txt);
+                        Ui.ApplyTheme(dlg);
+                        dlg.ShowDialog(this);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    UiMessageBox.Show(this, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            };
+
+            btnSync.Click += delegate
+            {
+                if (grid.CurrentRow == null) return;
+                string id = Convert.ToString(grid.CurrentRow.Cells["colId"].Value);
+                IntegrationRow row = null;
+                foreach (IntegrationRow r in rows) if (r.Id == id) { row = r; break; }
+                if (row == null) return;
+                doSync(row);
+            };
+
+            btnRevert.Click += delegate
+            {
+                if (grid.CurrentRow == null) return;
+                string id = Convert.ToString(grid.CurrentRow.Cells["colId"].Value);
+                IntegrationRow row = null;
+                foreach (IntegrationRow r in rows) if (r.Id == id) { row = r; break; }
+                if (row == null) return;
+                try
+                {
+                    string backupRoot = row.Adapter is OpenCodeAdapter ? OpenCodeAdapter.DefaultBackupRoot() : GooseAdapter.DefaultBackupRoot();
+                    row.Adapter.Revert(backupRoot);
+                    UiMessageBox.Show(this, I18n.T("integration_revert_ok", row.Name), I18n.T("settings_integrations"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    UiMessageBox.Show(this, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            };
+
+            Action loadLimits = delegate
+            {
+                limitsGrid.Rows.Clear();
+                Dictionary<string, ModelLimit> limits = LimitsStore.Load();
+                List<string> modelIds = new List<string>();
+                try
+                {
+                    string token = AppPaths.ReadRouterToken();
+                    if (token.Length > 0)
+                    {
+                        HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + cfg.Porta + "/v1/models");
+                        req.Method = "GET"; req.Proxy = null; req.Timeout = 3000;
+                        req.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
+                        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                        using (StreamReader sr = new StreamReader(resp.GetResponseStream()))
+                        {
+                            string body = sr.ReadToEnd();
+                            JavaScriptSerializer ser = new JavaScriptSerializer();
+                            Dictionary<string, object> parsed = ser.DeserializeObject(body) as Dictionary<string, object>;
+                            object[] data = parsed != null && parsed.ContainsKey("data") ? parsed["data"] as object[] : null;
+                            if (data != null)
+                            {
+                                foreach (object o in data)
+                                {
+                                    Dictionary<string, object> m = o as Dictionary<string, object>;
+                                    if (m != null && m.ContainsKey("id")) modelIds.Add(Convert.ToString(m["id"]));
+                                }
+                            }
+                        }
+                    }
+                }
+                catch { }
+                if (modelIds.Count == 0)
+                {
+                    try
+                    {
+                        ConfigStore c = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                        if (c != null && c.Cadeia != null)
+                            foreach (Provider p in c.Cadeia) if (!string.IsNullOrWhiteSpace(p.Id)) modelIds.Add(p.Id);
+                    }
+                    catch { }
+                    if (!modelIds.Contains("auto")) modelIds.Insert(0, "auto");
+                }
+                foreach (string mid in modelIds)
+                {
+                    ModelLimit ml = null;
+                    if (limits != null && limits.TryGetValue(mid, out ml) && ml != null)
+                        limitsGrid.Rows.Add(mid, ml.context, ml.output);
+                    else
+                        limitsGrid.Rows.Add(mid, 0, 0);
+                }
+            };
+            loadLimits();
+
+            btnSaveLimits.Click += delegate
+            {
+                try
+                {
+                    Dictionary<string, ModelLimit> toSave = new Dictionary<string, ModelLimit>(StringComparer.OrdinalIgnoreCase);
+                    foreach (DataGridViewRow r in limitsGrid.Rows)
+                    {
+                        string mid = Convert.ToString(r.Cells["colLimitModel"].Value);
+                        if (string.IsNullOrWhiteSpace(mid)) continue;
+                        int ctx = 0, outv = 0;
+                        int.TryParse(Convert.ToString(r.Cells["colLimitContext"].Value), out ctx);
+                        int.TryParse(Convert.ToString(r.Cells["colLimitOutput"].Value), out outv);
+                        toSave[mid] = new ModelLimit { context = ctx, output = outv };
+                    }
+                    LimitsStore.Save(toSave);
+                    UiMessageBox.Show(this, I18n.T("integration_limits_saved"), I18n.T("settings_integrations"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    UiMessageBox.Show(this, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            };
 
             RefreshToken();
+            Ui.ApplyTheme(page);
             return page;
+        }
+
+        private static Panel MakeSeparator()
+        {
+            return new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Ui.Border, Margin = new Padding(0, 6, 0, 6) };
+        }
+
+        private class IntegrationRow
+        {
+            public string Id;
+            public string Name;
+            public IIntegrationAdapter Adapter;
+            public string Path;
         }
 
         private void SyncOpenCode()
@@ -211,18 +669,90 @@ namespace ZentraManager
             catch (Exception ex)
             {
                 Diagnostics.Record("settings", "opencode_sync_error", ex.GetType().Name + ": " + ex.Message);
-                MessageBox.Show(this, I18n.T("api_sync_failed", Diagnostics.Sanitize(ex.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiMessageBox.Show(this, I18n.T("api_sync_failed", Diagnostics.Sanitize(ex.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             OpenCodeSyncResult r = OpenCodeSync.Sync(current, OpenCodeSync.DefaultConfigPath(), OpenCodeSync.DefaultBackupRoot());
             if (!r.Ok)
             {
                 Diagnostics.Record("settings", "opencode_sync_error", r.Message);
-                MessageBox.Show(this, I18n.T("api_sync_failed", Diagnostics.Sanitize(r.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiMessageBox.Show(this, I18n.T("api_sync_failed", Diagnostics.Sanitize(r.Message)), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             Diagnostics.Record("settings", "opencode_sync_ok", "models=" + r.Count + "; backup=" + (r.BackupPath.Length > 0 ? "created" : "none"));
-            MessageBox.Show(this, I18n.T("api_sync_ok", r.Count), I18n.T("settings_api"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            UiMessageBox.Show(this, I18n.T("api_sync_ok", r.Count), I18n.T("settings_api"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void RotateKey()
+        {
+            if (UiMessageBox.Show(this, I18n.T("api_rotate_confirm"), I18n.T("settings_api"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            btnRotateKey.Enabled = false;
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                // Token antigo fica somente em memoria durante a rotação (nunca em disco).
+                string oldToken = AppPaths.ReadRouterToken();
+                bool hadToken = oldToken.Length > 0;
+
+                try { ConnectionProbe.StopRouterPids(cfg.Porta, AppPaths.DataFolder); }
+                catch (Exception ex) { Diagnostics.Record("settings", "key_rotation_stop_error", ex.GetType().Name + ": " + ex.Message); }
+
+                for (int i = 0; i < 30; i++)
+                {
+                    if (ConnectionProbe.RouterPids(cfg.Porta, AppPaths.DataFolder).Length == 0 && !ConnectionProbe.IsPortListening(cfg.Porta)) break;
+                    System.Threading.Thread.Sleep(150);
+                }
+
+                try { if (File.Exists(AppPaths.RouterTokenFile)) File.Delete(AppPaths.RouterTokenFile); }
+                catch (Exception ex) { Diagnostics.Record("settings", "key_rotation_delete_error", ex.GetType().Name + ": " + ex.Message); }
+
+                BridgeResult r = ChatBridge.RouterCommand("start", cfg.Porta);
+                if (!r.Ok)
+                {
+                    // Falha: restaurar a chave antiga em disco e subir o roteador de novo.
+                    bool restored = false;
+                    if (hadToken)
+                    {
+                        try
+                        {
+                            File.WriteAllText(AppPaths.RouterTokenFile, oldToken, new UTF8Encoding(false));
+                            restored = true;
+                        }
+                        catch (Exception ex) { Diagnostics.Record("settings", "key_rotation_restore_error", ex.GetType().Name + ": " + ex.Message); }
+                        try { ChatBridge.RouterCommand("start", cfg.Porta); } catch { }
+                    }
+                    if (restored)
+                        UiMessageBox.Show(this, I18n.T("api_rotate_router_fail"), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    else
+                        UiMessageBox.Show(this, I18n.T("api_rotate_router_fail_lost"), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Diagnostics.Record("settings", "key_rotation_failed", r.Message);
+                    return;
+                }
+
+                // Sucesso: descartar o token antigo da memoria (sem arquivo em disco).
+                oldToken = null;
+
+                RefreshToken();
+
+                UiMessageBox.Show(this, I18n.T("api_rotate_success"), I18n.T("settings_api"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                if (AppSettings.Current != null && AppSettings.Current.LogsEnabled)
+                {
+                    try
+                    {
+                        AppPaths.EnsureDataFolders();
+                        string line = "{\"type\":\"key_rotation\",\"action\":\"rotated\"}";
+                        File.AppendAllText(Path.Combine(AppPaths.DataFolder, "event_log.jsonl"), line + "\n", new UTF8Encoding(false));
+                    }
+                    catch { }
+                }
+                Diagnostics.Record("settings", "key_rotation_ok", "rotated");
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+                btnRotateKey.Enabled = true;
+            }
         }
 
         private void RefreshToken()
@@ -258,7 +788,7 @@ namespace ZentraManager
             catch (Exception ex)
             {
                 Diagnostics.Record("settings", "api_copy_error", ex.GetType().Name);
-                MessageBox.Show(this, I18n.T("api_copy_failed"), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiMessageBox.Show(this, I18n.T("api_copy_failed"), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -289,6 +819,14 @@ namespace ZentraManager
             string newData = txtData.Text.Trim();
             try
             {
+                TemaApp newTheme = (TemaApp)cboTheme.SelectedIndex;
+                if (newTheme == TemaApp.Personalizado)
+                {
+                    double bgText = Ui.ContrastRatio(customBg, customText);
+                    double accentText = Ui.ContrastRatio(customAccent, Ui.TextOnAccent(customAccent));
+                    double worst = Math.Min(bgText, accentText);
+                    if (worst < 4.5 && UiMessageBox.Show(this, I18n.T("theme_contrast_save_confirm", worst.ToString("0.0")), I18n.T("theme_contrast_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                }
                 if (string.IsNullOrWhiteSpace(newData)) throw new InvalidOperationException(I18n.T("data_folder"));
                 newData = Path.GetFullPath(Environment.ExpandEnvironmentVariables(newData));
                 if (!Directory.Exists(newData)) Directory.CreateDirectory(newData);
@@ -300,6 +838,11 @@ namespace ZentraManager
                 AppSettings.Current.CloseRouterOnExit = chkCloseRouter.Checked;
                 AppSettings.Current.KeepInTray = chkTray.Checked;
                 AppSettings.Current.StartWithWindows = chkStartup.Checked;
+                AppSettings.Current.ShowTooltips = chkShowTooltips.Checked;
+                AppSettings.Current.Theme = newTheme;
+                AppSettings.Current.ThemeCustomBackground = Ui.ToHex(customBg);
+                AppSettings.Current.ThemeCustomText = Ui.ToHex(customText);
+                AppSettings.Current.ThemeCustomAccent = Ui.ToHex(customAccent);
                 AppSettings.Current.DataFolder = newData;
                 AppSettings.Current.Save();
                 if (!string.Equals(oldData, newData, StringComparison.OrdinalIgnoreCase))
@@ -309,16 +852,24 @@ namespace ZentraManager
                 }
                 if (chkDesktop.Checked != oldDesktop) ShortcutManager.ApplyDesktop(chkDesktop.Checked);
                 if (chkTaskbar.Checked != oldTaskbar) ShortcutManager.ApplyTaskbar(chkTaskbar.Checked);
-                if (chkStartup.Checked) RouterAutomation.Apply(true, cfg.Porta);
-                else if (oldStartup) RouterAutomation.Apply(false, cfg.Porta);
+                if (chkStartup.Checked)
+                {
+                    RouterAutomation.Apply(true, cfg.Porta);
+                    RouterAutomation.ApplyTask(true, cfg.Porta);
+                }
+                else if (oldStartup)
+                {
+                    RouterAutomation.Apply(false, cfg.Porta);
+                    RouterAutomation.ApplyTask(false, cfg.Porta);
+                }
                 AppSettings.Current.Save();
-                Diagnostics.Record("settings", "saved", "language=" + AppSettings.Current.Language + "; logs=" + AppSettings.Current.LogsEnabled + "; auto_update=" + AppSettings.Current.AutoUpdate + "; close_router=" + AppSettings.Current.CloseRouterOnExit + "; tray=" + AppSettings.Current.KeepInTray + "; startup=" + AppSettings.Current.StartWithWindows);
+                Diagnostics.Record("settings", "saved", "language=" + AppSettings.Current.Language + "; logs=" + AppSettings.Current.LogsEnabled + "; auto_update=" + AppSettings.Current.AutoUpdate + "; close_router=" + AppSettings.Current.CloseRouterOnExit + "; tray=" + AppSettings.Current.KeepInTray + "; startup=" + AppSettings.Current.StartWithWindows + "; theme=" + AppSettings.Current.Theme);
                 DialogResult = DialogResult.OK; Close();
             }
             catch (Exception ex)
             {
                 Diagnostics.Record("settings", "save_error", ex.GetType().Name + ": " + ex.Message);
-                MessageBox.Show(this, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiMessageBox.Show(this, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -353,7 +904,7 @@ namespace ZentraManager
                         else
                         {
                             lblUpdate.Text = downloaded.Message;
-                            if (MessageBox.Show(this, downloaded.Message, I18n.T("settings_updates"), MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK)
+                            if (UiMessageBox.Show(this, downloaded.Message, I18n.T("settings_updates"), MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK)
                             {
                                 UpdateManager.StartApplyAndRestart(downloaded.StagingFolder); Application.Exit();
                             }
@@ -379,13 +930,13 @@ namespace ZentraManager
                     if (dialog.ShowDialog(owner) != DialogResult.OK) return;
                     File.WriteAllText(dialog.FileName, Diagnostics.BuildReport(cfg), new System.Text.UTF8Encoding(false));
                     Diagnostics.Record("diagnostics", "report_exported", "user selected destination");
-                    MessageBox.Show(owner, I18n.T("report_saved", dialog.FileName), I18n.T("export_report"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiMessageBox.Show(owner, I18n.T("report_saved", dialog.FileName), I18n.T("export_report"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
             catch (Exception ex)
             {
                 Diagnostics.Record("diagnostics", "report_error", ex.GetType().Name + ": " + ex.Message);
-                MessageBox.Show(owner, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiMessageBox.Show(owner, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

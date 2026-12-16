@@ -1,9 +1,13 @@
 // Autoteste sem janela. Nao altera o providers.json real; usa arquivos temporarios.
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace ZentraManager
@@ -25,14 +29,18 @@ namespace ZentraManager
                 Check("terms_en", ContainsAll(Legal.Terms(Idioma.Ingles), "GPLv3", "Studio SSQ", "DISABLED", "first version"), "required legal notices");
                 Check("default_logs_off", !AppSettings.Current.LogsEnabled, "factory default must be false in isolated test home");
                 Check("default_lifecycle_off", !AppSettings.Current.CloseRouterOnExit && !AppSettings.Current.KeepInTray && !AppSettings.Current.StartWithWindows, "router keeps running on close, no tray, no auto-start by default");
+                Check("theme_default_dark", AppSettings.Current.Theme == TemaApp.Escuro, "missing theme key defaults to dark");
+                TestTheme();
                 TestRoundtrip();
                 TestCredentialPreservation();
                 TestSanitizerAndLogging();
                 TestRouterToken();
                 TestOpenCodeSync();
+                TestOpenCodeAdapter();
                 TestUpdatePreservation();
                 TestBridge();
                 TestRouterAutomation();
+                TestConnectionRepair();
                 Check("version_comparison", UpdateManager.CompareVersions("1.0.0.2", "1.0.0.1") > 0, "four-part versions");
                 output.AppendLine(ok ? "RESULT: PASS" : "RESULT: FAIL");
             }
@@ -55,6 +63,77 @@ namespace ZentraManager
         {
             if (!condition) ok = false;
             output.AppendLine((condition ? "[PASS] " : "[FAIL] ") + name + (string.IsNullOrEmpty(detail) ? "" : " | " + Diagnostics.Sanitize(detail)));
+        }
+
+        private static void TestTheme()
+        {
+            string path = AppPaths.SettingsFile;
+            Directory.CreateDirectory(AppPaths.Root);
+            try
+            {
+                File.WriteAllText(path, "{\"language\":\"pt-BR\"}", new UTF8Encoding(false));
+                AppSettings.Load();
+                bool missingDark = AppSettings.Current.Theme == TemaApp.Escuro;
+                File.WriteAllText(path, "{\"theme\":\"light\"}", new UTF8Encoding(false));
+                AppSettings.Load();
+                bool light = AppSettings.Current.Theme == TemaApp.Claro;
+                File.WriteAllText(path, "{\"theme\":\"custom\",\"theme_custom_background\":\"#101418\",\"theme_custom_text\":\"#F0F0F0\",\"theme_custom_accent\":\"#3366CC\"}", new UTF8Encoding(false));
+                AppSettings.Load();
+                bool custom = AppSettings.Current.Theme == TemaApp.Personalizado
+                    && AppSettings.Current.ThemeCustomBackground == "#101418"
+                    && AppSettings.Current.ThemeCustomText == "#F0F0F0"
+                    && AppSettings.Current.ThemeCustomAccent == "#3366CC";
+                Check("theme_load_variants", missingDark && light && custom, "missing key -> dark; light and custom read from settings.json");
+
+                AppSettings s = new AppSettings();
+                s.Theme = TemaApp.Personalizado;
+                s.ThemeCustomBackground = "#112233";
+                s.ThemeCustomText = "#EEEEEE";
+                s.ThemeCustomAccent = "#AA5500";
+                s.Save();
+                AppSettings r = AppSettings.Load();
+                bool roundtrip = r.Theme == TemaApp.Personalizado && r.ThemeCustomBackground == "#112233"
+                    && r.ThemeCustomText == "#EEEEEE" && r.ThemeCustomAccent == "#AA5500";
+                Check("theme_roundtrip", roundtrip, "theme and custom colors saved and loaded exactly");
+            }
+            finally
+            {
+                try { if (File.Exists(path)) File.Delete(path); } catch { }
+                AppSettings.Load();
+                Ui.ApplySettingsTheme();
+            }
+
+            Ui.SetTheme(TemaApp.Escuro, "", "", "");
+            double dark = MinMainContrast();
+            Ui.SetTheme(TemaApp.Claro, "", "", "");
+            double lightContrast = MinMainContrast();
+            Ui.ApplySettingsTheme();
+            Check("theme_dark_contrast", dark >= 4.5, "lowest main pair=" + dark.ToString("0.00") + ":1");
+            Check("theme_light_contrast", lightContrast >= 4.5, "lowest main pair=" + lightContrast.ToString("0.00") + ":1");
+        }
+
+        private static double MinMainContrast()
+        {
+            Color[][] pairs = new Color[][]
+            {
+                new Color[] { Ui.Ink, Ui.Background },
+                new Color[] { Ui.Muted, Ui.Background },
+                new Color[] { Ui.Ink, Ui.Panel },
+                new Color[] { Ui.Ink, Ui.Field },
+                new Color[] { Ui.OnAccent, Ui.Blue },
+                new Color[] { Ui.Success, Ui.Background },
+                new Color[] { Ui.Error, Ui.Background },
+                new Color[] { Ui.Warning, Ui.Background },
+                new Color[] { Ui.Ink, Ui.Selection },
+                new Color[] { Ui.Ink, Ui.AltRow }
+            };
+            double min = double.MaxValue;
+            foreach (Color[] pair in pairs)
+            {
+                double ratio = Ui.ContrastRatio(pair[0], pair[1]);
+                if (ratio < min) min = ratio;
+            }
+            return min;
         }
 
         private static void TestRoundtrip()
@@ -166,6 +245,38 @@ namespace ZentraManager
             Directory.Delete(root, true);
         }
 
+        private static void TestOpenCodeAdapter()
+        {
+            string root = Path.Combine(AppPaths.Root, "adapter-test");
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            Directory.CreateDirectory(root);
+            string config = Path.Combine(root, "opencode.json");
+            string backup = Path.Combine(root, "backups");
+            string original = "{\"$schema\":\"https://opencode.ai/config.json\",\"provider\":{\"zentra\":{\"npm\":\"@ai-sdk/openai-compatible\",\"name\":\"ZENTRA Manager\",\"options\":{\"baseURL\":\"http://127.0.0.1:8765/v1\",\"apiKey\":\"local\"},\"models\":{\"auto\":{\"name\":\"Auto (roteador ZENTRA)\"}},\"extra\":\"keep\"}},\"model\":\"zentra/auto\"}";
+            File.WriteAllText(config, original, new UTF8Encoding(false));
+            ConfigStore cfg = new ConfigStore();
+            cfg.Cadeia.Add(new Provider { Id = "groq", Model = "m", BaseUrl = "https://example.com", KeySource = "env:G" });
+
+            OpenCodeAdapter adapter = new OpenCodeAdapter();
+            IntegrationPlan plan = adapter.BuildPlan(cfg, config);
+            Check("adapter_buildplan_ok", !plan.HasErrors && !string.IsNullOrEmpty(plan.NewContent), "plan built without errors");
+            adapter.Apply(plan, backup);
+            Check("adapter_apply_ok", !plan.HasErrors && File.Exists(config), "apply wrote the file");
+
+            string written = File.ReadAllText(config, Encoding.UTF8);
+            Dictionary<string, object> parsed = new JavaScriptSerializer().DeserializeObject(written) as Dictionary<string, object>;
+            Dictionary<string, object> providerMap = parsed != null && parsed.ContainsKey("provider") ? parsed["provider"] as Dictionary<string, object> : null;
+            Dictionary<string, object> zentra = providerMap != null && providerMap.ContainsKey("zentra") ? providerMap["zentra"] as Dictionary<string, object> : null;
+            Dictionary<string, object> models = zentra != null && zentra.ContainsKey("models") ? zentra["models"] as Dictionary<string, object> : null;
+            Check("adapter_zentra_block", zentra != null && models != null && models.ContainsKey("auto") && models.ContainsKey("groq"), "zentra block with auto + provider models");
+            Check("adapter_preserves_rest", parsed != null && Convert.ToString(parsed["model"]) == "zentra/auto" && Convert.ToString(parsed["$schema"]) == "https://opencode.ai/config.json", "model and schema preserved");
+
+            adapter.Revert(backup);
+            string reverted = File.Exists(config) ? File.ReadAllText(config, Encoding.UTF8) : "";
+            Check("adapter_revert_restores", reverted == original, "revert restores original file");
+            Directory.Delete(root, true);
+        }
+
         private static void TestUpdatePreservation()
         {
             string root = Path.Combine(AppPaths.Root, "update-test");
@@ -194,9 +305,15 @@ namespace ZentraManager
             Directory.CreateDirectory(desktop); Directory.CreateDirectory(startup);
 
             string stopBefore = RouterAutomation.BuildStopScript(9123);
-            Check("stop_script_uses_port", stopBefore.Contains("-Port 9123 *'") && stopBefore.Contains("router.ps1") && stopBefore.Contains("Stop-Process") && !stopBefore.Contains("taskkill") && stopBefore.Contains("zentra-router.bat"), "stop script kills router powershell for configured port (not PID 4 of HTTP.sys) and can disable auto-start");
+            Check("stop_script_uses_port", stopBefore.Contains("-Port 9123 *'") && stopBefore.Contains("router.ps1") && stopBefore.Contains("Stop-Process") && !stopBefore.Contains("taskkill") && stopBefore.Contains("zentra-router.bat") && stopBefore.Contains("schtasks /Delete /TN \"ZENTRA Router\" /F"), "stop script kills router powershell for configured port (not PID 4 of HTTP.sys) and can disable auto-start (task + startup script)");
             string startupBefore = RouterAutomation.BuildStartupScript(9123);
             Check("startup_script_hidden_and_standalone", startupBefore.Contains("-WindowStyle Hidden") && startupBefore.Contains("router.ps1") && startupBefore.Contains("-Port 9123") && startupBefore.Contains("-IdleMinutes 0") && startupBefore.Contains("-WatchPid 0"), "startup script runs hidden without owner or idle timeout");
+
+            string taskXml = RouterAutomation.BuildTaskXml(@"C:\Test & Tools\state\router-task.ps1", 9123);
+            Check("task_xml_restart_on_failure", taskXml.Contains("<LogonTrigger>") && taskXml.Contains("<RestartOnFailure>") && taskXml.Contains("<Interval>PT1M</Interval>") && taskXml.Contains("<Count>999</Count>") && taskXml.Contains("powershell.exe</Command>") && taskXml.Contains(@"-File ""C:\Test &amp; Tools\state\router-task.ps1"""), "scheduled task XML: logon trigger, restart every 1 minute up to 999 times, hidden powershell running the watchdog script");
+            string taskScript = RouterAutomation.BuildTaskScript(9123);
+            Check("task_script_keeps_router_alive", taskScript.Contains("router.ps1") && taskScript.Contains("/health") && taskScript.Contains("Start-Process -FilePath $ps") && taskScript.Contains("-WatchPid 0 -IdleMinutes 0") && taskScript.Contains("$port = 9123") && taskScript.Contains("'http://127.0.0.1:' + $port + '/health'"), "watchdog script relaunches router.ps1 hidden when /health fails, with configured port and no owner or idle timeout");
+            Check("task_name_defined", RouterAutomation.TaskName == "ZENTRA Router" && RouterAutomation.TaskScriptPath().EndsWith(RouterAutomation.TaskScriptName), "task name for schtasks create/delete and watchdog script path");
 
             string on = RouterAutomation.Apply(true, 9123, desktop, startup);
             string stopPath = Path.Combine(desktop, RouterAutomation.StopScriptName);
@@ -208,6 +325,180 @@ namespace ZentraManager
             string off = RouterAutomation.Apply(false, 9123, desktop, startup);
             Check("automation_disable_removes_startup_keeps_stop", off == "ok" && !File.Exists(startupPath) && File.Exists(stopPath), "auto-start removed; desktop stop script kept");
             Directory.Delete(root, true);
+        }
+
+        private static Dictionary<string, string> Snapshot(string root)
+        {
+            Dictionary<string, string> map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+            {
+                map[f] = Convert.ToBase64String(File.ReadAllBytes(f));
+            }
+            return map;
+        }
+
+        private static bool SameSnapshot(Dictionary<string, string> a, Dictionary<string, string> b)
+        {
+            if (a.Count != b.Count) return false;
+            foreach (KeyValuePair<string, string> kv in a)
+            {
+                string other;
+                if (!b.TryGetValue(kv.Key, out other) || other != kv.Value) return false;
+            }
+            return true;
+        }
+
+        private static string OpenCodeOption(string json, string provider, string option)
+        {
+            try
+            {
+                Dictionary<string, object> root = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
+                Dictionary<string, object> providers = root["provider"] as Dictionary<string, object>;
+                Dictionary<string, object> prov = providers[provider] as Dictionary<string, object>;
+                Dictionary<string, object> options = prov["options"] as Dictionary<string, object>;
+                return Convert.ToString(options[option]);
+            }
+            catch { return ""; }
+        }
+
+        private static void TestConnectionRepair()
+        {
+            string root = Path.Combine(AppPaths.Root, "repair-test");
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            string data = Path.Combine(root, "data");
+            string backups = Path.Combine(root, "backups");
+            Directory.CreateDirectory(data);
+            string oldDataFolder = AppSettings.Current.DataFolder;
+            AppSettings.Current.DataFolder = data;
+            string routerExe = AppPaths.RouterExe;
+            int port = 0, busyPort = 0, busyPort2 = 0;
+            try
+            {
+                port = ConnectionProbe.FindFreePort(0);
+                if (port == 8765) port = ConnectionProbe.FindFreePort(port);
+                ConfigStore cfg = new ConfigStore();
+                cfg.Caminho = Path.Combine(data, "providers.json");
+                cfg.Porta = port;
+                cfg.Cadeia.Add(new Provider { Id = "teste", BaseUrl = "https://example.com/v1/chat/completions", Model = "m", KeySource = "env:ZENTRA_REPAIR_TEST_MISSING_KEY" });
+                cfg.Salvar();
+                string client = Path.Combine(root, "client", "custom_router.json");
+                Directory.CreateDirectory(Path.GetDirectoryName(client));
+                File.WriteAllText(client, ChatBridge.Gerar(cfg, routerExe), new UTF8Encoding(false));
+
+                // Diagnostico nao altera nada em disco
+                Dictionary<string, string> before = Snapshot(root);
+                ConnectionDiagnosis d = ConnectionDoctor.Diagnose(port, cfg.Caminho, data, client);
+                Dictionary<string, string> after = Snapshot(root);
+                Check("repair_diagnosis_readonly", SameSnapshot(before, after), "diagnosis does not change files on disk");
+                Check("repair_diagnosis_eight_checks", d.Checks.Count == 8 && !d.Checks[0].Ok, "all 8 checks present; count=" + d.Checks.Count);
+                Check("repair_detect_router_stopped", !d.RouterRunning && !d.HealthOk && d.CanStartRouter, "router stopped detected");
+                Check("repair_detect_token_missing", !d.TokenOk && d.CanRegenerateToken, "missing token detected");
+                Check("repair_detect_chain_no_key", d.HasChain && !d.HasKey && !d.ChainOk, "missing provider key reported");
+
+                // Porta ocupada por outro processo de teste (o proprio selftest)
+                busyPort = ConnectionProbe.FindFreePort(port);
+                TcpListener holder = new TcpListener(IPAddress.Loopback, busyPort);
+                holder.Start();
+                try
+                {
+                    d = ConnectionDoctor.Diagnose(busyPort, cfg.Caminho, data, client);
+                    Check("repair_detect_port_occupied", d.PortOccupiedByOther && d.PortOwnerName.Length > 0 && d.CanChangePort && !d.CanStartRouter, "owner=" + d.PortOwnerName);
+                }
+                finally { holder.Stop(); }
+
+                // Cliente com porta errada
+                int otherPort = ConnectionProbe.FindFreePort(port);
+                if (otherPort == busyPort) otherPort = ConnectionProbe.FindFreePort(port);
+                cfg.Porta = otherPort;
+                File.WriteAllText(client, ChatBridge.Gerar(cfg, routerExe), new UTF8Encoding(false));
+                cfg.Porta = port;
+                d = ConnectionDoctor.Diagnose(port, cfg.Caminho, data, client);
+                Check("repair_detect_client_wrong_port", d.ClientPresent && d.ClientStale && d.ClientReason == "wrong-port" && d.ClientPort == otherPort, "client port mismatch detected");
+                Check("repair_conectado_compares_port", !ChatBridge.Conectado(port), "Conectado compares cfg port");
+
+                // Ressincronizacao forcada do cliente: so o provedor zentra muda; .bak criado
+                string opencode = Path.Combine(root, "opencode.json");
+                string originalOpencode = "{\"provider\":{\"zentra\":{\"options\":{\"baseURL\":\"http://127.0.0.1:1/v1\",\"apiKey\":\"old-key\"}},\"outro\":{\"options\":{\"apiKey\":\"keep-me\"}}},\"model\":\"zentra/auto\"}";
+                File.WriteAllText(opencode, originalOpencode, new UTF8Encoding(false));
+                ConnectionRepairer repairer = new ConnectionRepairer(port, client, opencode, backups);
+                repairer.ForceResyncClient();
+                string oc = File.ReadAllText(opencode, Encoding.UTF8);
+                Check("repair_resync_client_fixed", OpenCodeOption(oc, "zentra", "baseURL") == "http://127.0.0.1:" + port + "/v1" && OpenCodeOption(oc, "outro", "apiKey") == "keep-me", "zentra baseURL updated; other providers untouched");
+                Check("repair_resync_backup", File.Exists(client + ".bak") && Directory.Exists(backups) && Directory.GetDirectories(backups).Length > 0, "client copies saved before rewrite");
+                repairer.Undo();
+                Check("repair_resync_undo", File.ReadAllText(opencode, Encoding.UTF8) == originalOpencode, "undo restores previous client file");
+                repairer.ForceResyncClient();
+
+                // Reparo: iniciar roteador (token criado pelo roteador)
+                bool started = repairer.StartRouter();
+                d = ConnectionDoctor.Diagnose(port, cfg.Caminho, data, client);
+                Check("repair_start_router", started && d.RouterRunning && d.HealthOk, "router started and /health answers");
+                Check("repair_token_created", d.TokenOk, "router created a valid token");
+                Check("repair_http_accepts_client_key", d.HealthOk && d.HttpStatus == 200 && d.Checks[7].Ok, "router accepts the credential used by the client");
+                repairer.ForceResyncClient();
+                string token1 = AppPaths.ReadRouterToken();
+                string oc2 = File.ReadAllText(opencode, Encoding.UTF8);
+                Check("repair_resync_uses_token", token1.Length >= 32 && OpenCodeOption(oc2, "zentra", "apiKey") == token1, "opencode apiKey updated to router token without printing it");
+
+                // Reparo: token novo reinicia o roteador (novo PID) e ele aceita o token novo
+                int[] pidsBefore = ConnectionProbe.RouterPids(port, data);
+                bool regen = repairer.RegenerateTokenAndResync();
+                string token2 = AppPaths.ReadRouterToken();
+                int[] pidsAfter = ConnectionProbe.RouterPids(port, data);
+                bool restarted = pidsBefore.Length > 0 && pidsAfter.Length > 0;
+                if (restarted)
+                {
+                    foreach (int beforePid in pidsBefore) foreach (int afterPid in pidsAfter) if (beforePid == afterPid) restarted = false;
+                }
+                d = ConnectionDoctor.Diagnose(port, cfg.Caminho, data, client);
+                Check("repair_regenerate_token", regen && token2.Length >= 32 && token2 != token1 && restarted && d.TokenOk && d.HealthOk && d.HttpStatus == 200, "new token generated; router restarted with new PID and accepts the new token");
+
+                // Avisos das confirmacoes: troca de porta e token no opencode.json
+                Idioma oldLang = AppSettings.Current.Language;
+                AppSettings.Current.Language = Idioma.Portugues;
+                bool ptWarn = I18n.T("repair_act_changeport_confirm", 9001, 9000).IndexOf("deixarão de conectar", StringComparison.OrdinalIgnoreCase) >= 0
+                    && I18n.T("repair_act_resync_confirm").IndexOf("arquivo de configuração do cliente", StringComparison.OrdinalIgnoreCase) >= 0
+                    && I18n.T("repair_act_token_confirm").IndexOf("arquivo de configuração do cliente", StringComparison.OrdinalIgnoreCase) >= 0;
+                AppSettings.Current.Language = Idioma.Ingles;
+                bool enWarn = I18n.T("repair_act_changeport_confirm", 9001, 9000).IndexOf("will stop connecting", StringComparison.OrdinalIgnoreCase) >= 0
+                    && I18n.T("repair_act_resync_confirm").IndexOf("configuration file", StringComparison.OrdinalIgnoreCase) >= 0
+                    && I18n.T("repair_act_token_confirm").IndexOf("configuration file", StringComparison.OrdinalIgnoreCase) >= 0;
+                AppSettings.Current.Language = oldLang;
+                Check("repair_confirm_warnings", ptWarn && enWarn, "port change warns other clients stop connecting; token/resync warn about token in opencode.json (PT and EN)");
+
+                // Reparo: porta ocupada -> troca para porta livre, atualiza config e cliente; outro programa continua
+                if (ConnectionProbe.RouterPids(port, data).Length > 0)
+                {
+                    ConnectionProbe.StopRouterPids(port, data);
+                    Thread.Sleep(900);
+                }
+                busyPort2 = ConnectionProbe.FindFreePort(port);
+                TcpListener holder2 = new TcpListener(IPAddress.Loopback, busyPort2);
+                holder2.Start();
+                try
+                {
+                    ConfigStore cfgBusy = ConfigStore.Carregar(cfg.Caminho);
+                    cfgBusy.Caminho = cfg.Caminho; cfgBusy.Porta = busyPort2; cfgBusy.Salvar();
+                    ConnectionRepairer repairer2 = new ConnectionRepairer(busyPort2, client, opencode, backups);
+                    int newPort = repairer2.ChangePortAndResync();
+                    ConfigStore afterCfg = ConfigStore.Carregar(cfg.Caminho);
+                    ConnectionDiagnosis d2 = ConnectionDoctor.Diagnose(newPort, cfg.Caminho, data, client);
+                    Check("repair_change_port", newPort > 0 && newPort != busyPort2 && afterCfg.Porta == newPort && File.Exists(cfg.Caminho + ".bak") && d2.ClientReason == "ok", "port changed; config backup created; client resynced");
+                    Check("repair_change_port_keeps_other_program", ConnectionProbe.IsPortListening(busyPort2), "other listener still running (never stopped)");
+                    repairer2.Undo();
+                    ConfigStore undone = ConfigStore.Carregar(cfg.Caminho);
+                    Check("repair_change_port_undo", undone.Porta == busyPort2 && ConnectionProbe.IsPortListening(busyPort2), "undo restores previous port");
+                }
+                finally { holder2.Stop(); }
+            }
+            finally
+            {
+                try { if (port > 0) ConnectionProbe.StopRouterPids(port, data); } catch { }
+                try { if (busyPort2 > 0) ConnectionProbe.StopRouterPids(busyPort2, data); } catch { }
+                Thread.Sleep(500);
+                AppSettings.Current.DataFolder = oldDataFolder;
+                try { if (Directory.Exists(root)) Directory.Delete(root, true); } catch { }
+            }
         }
 
         private static void TestBridge()

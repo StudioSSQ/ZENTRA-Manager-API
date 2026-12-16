@@ -28,6 +28,7 @@ roundtrip-check.json
 # --- Artefatos de teste e backups ---
 tests/artifacts/
 src/backups/
+build_output.txt
 *.bak
 *.log
 *.lock

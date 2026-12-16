@@ -185,6 +185,24 @@ function Rewrite-Model([string]$body, [string]$target) {
     return $rx.Replace($body, ('"model":"' + $target + '"'), 1)
 }
 
+function Is-Multimodal([string]$body) {
+    # Detecta formato OpenAI: "content": [{"type": "image_url", "image_url": {"url": "..."}}]
+    $hasImageUrl = [regex]::Match($body, '"image_url"')
+    if ($hasImageUrl.Success) { return $true }
+
+    # Detecta array 'content' com item que começa com "image" (type="image_url" ou type="image")
+    $contentArray = [regex]::Match($body, '"content"\s*:\s*\[')
+    if ($contentArray.Success) {
+        # Procura por "type": "image_url" ou "type": "image" dentro do array
+        $typeImage = [regex]::Match($body, '"type"\s*:\s*\"image[^\"]*\"')
+        if ($typeImage.Success) { return $true }
+        # Also check for "image_url" as a key in content items
+        $imgUrlInContent = [regex]::Match($body, '"image_url"')
+        if ($imgUrlInContent.Success) { return $true }
+    }
+    return $false
+}
+
 function Get-ChainOrder($cfg, [string]$alias) {
     $ids = @($cfg.chain | ForEach-Object { $_.id })
     $start = 0
