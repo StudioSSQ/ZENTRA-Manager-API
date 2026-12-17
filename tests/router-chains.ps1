@@ -137,6 +137,47 @@ try {
     $logText = if (Test-Path $log) { [System.IO.File]::ReadAllText($log) } else { '' }
     Check "log_records_aliases" ($logText -match 'alias=code' -and $logText -match 'alias=music') "log sem alias esperado"
     Check "log_no_token" (-not $logText.Contains($token)) "token apareceu no log"
+
+    # 7) /v1/models tambem entra no log e o chat registra o recebimento.
+    try {
+        $mr = Invoke-WebRequest -Uri "http://127.0.0.1:$port/v1/models" -UseBasicParsing -Headers $headers -TimeoutSec 5
+        $modelsBody = [string]$mr.Content
+    } catch { $modelsBody = '' }
+    Check "models_endpoint_lists_chain" ($modelsBody -match '"auto"' -and $modelsBody -match '"groq"') "lista de modelos veio vazia"
+    Start-Sleep -Milliseconds 200
+    $logText2 = if (Test-Path $log) { [System.IO.File]::ReadAllText($log) } else { '' }
+    Check "log_records_models_and_chat" ($logText2 -match 'MODELOS rota=/v1/models' -and $logText2 -match 'CHAT recebido' -and $logText2 -match 'REQ alias=code') "log nao registrou /v1/models ou o recebimento do chat"
+
+    # 8) Modo orquestrador ligado: cadeia nomeada que esgota cai para outro
+    #    provedor que sirva (texto), imagem troca para especialista com visao e
+    #    ferramentas priorizam provedor com supports_tools.
+    $cfg.orchestrator_enabled = $true
+    foreach ($p in $cfg.chain) { if ($p.id -eq 'kilo') { $p.supports_tools = $true } }
+    [System.IO.File]::WriteAllText($config, ($cfg | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
+
+    $r7 = Send-Chat '{"model":"code","messages":[{"role":"user","content":"oi"}]}'
+    $t7 = Get-HttpCode $r7
+    Check "orchestrator_named_chain_fallback" ($r7.Status -eq 503 -and $t7 -match '^groq:' -and $t7 -match 'kilo:' -and $t7 -match 'gemini:') ("status=" + $r7.Status + " tentativas=" + $t7)
+
+    $r8 = Send-Chat $imgCode
+    $t8 = Get-HttpCode $r8
+    Check "orchestrator_image_switches_to_specialist" ($r8.Status -eq 503 -and $t8 -match '^gemini:' -and $t8 -notmatch 'groq' -and $t8 -notmatch 'kilo') ("status=" + $r8.Status + " tentativas=" + $t8)
+
+    $toolsBody = '{"model":"code","tools":[{"type":"function","function":{"name":"x"}}],"messages":[{"role":"user","content":"oi"}]}'
+    $r9 = Send-Chat $toolsBody
+    $t9 = Get-HttpCode $r9
+    Check "orchestrator_tools_specialist_first" ($r9.Status -eq 503 -and $t9 -match '^kilo:' -and $t9 -match 'groq:' -and $t9 -match 'gemini:') ("status=" + $r9.Status + " tentativas=" + $t9)
+
+    $logText3 = if (Test-Path $log) { [System.IO.File]::ReadAllText($log) } else { '' }
+    Check "log_records_orchestrator" ($logText3 -match 'ORQUESTRADOR alias=code' -and $logText3 -match 'imagem=True') "log nao registrou decisao do orquestrador"
+    Check "log_no_token_after_orchestrator" (-not $logText3.Contains($token)) "token apareceu no log"
+
+    # 9) Modo orquestrador desligado de novo: volta ao comportamento estrito.
+    $cfg.orchestrator_enabled = $false
+    [System.IO.File]::WriteAllText($config, ($cfg | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
+    $r10 = Send-Chat '{"model":"code","messages":[{"role":"user","content":"oi"}]}'
+    $t10 = Get-HttpCode $r10
+    Check "orchestrator_off_keeps_strict_chain" ($r10.Status -eq 503 -and $t10 -match '^groq:' -and $t10 -match 'kilo:' -and $t10 -notmatch 'gemini') ("status=" + $r10.Status + " tentativas=" + $t10)
 }
 finally {
     try { if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } } catch { }

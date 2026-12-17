@@ -57,15 +57,23 @@ namespace ZentraManager
             return Path.Combine(AppPaths.Root, "backups", "integrations");
         }
 
-        private static void ApplyLimit(Dictionary<string, object> entry, string key, Dictionary<string, ModelLimit> limits)
+        // Sempre grava um limite efetivo (nunca zero/ausente): usa o valor salvo
+        // em limits.json para a chave principal, depois para o nome real do
+        // modelo e, por ultimo, o padrao do aplicativo (200000 / 32768).
+        private static void ApplyLimit(Dictionary<string, object> entry, string key, string fallbackKey, Dictionary<string, ModelLimit> limits)
         {
-            if (entry == null || limits == null || string.IsNullOrEmpty(key)) return;
-            ModelLimit ml;
-            if (!limits.TryGetValue(key, out ml) || ml == null) return;
-            if (ml.context <= 0 && ml.output <= 0) return;
+            if (entry == null || string.IsNullOrEmpty(key)) return;
+            ModelLimit ml = null;
+            bool found = false;
+            if (limits != null)
+            {
+                if (limits.TryGetValue(key, out ml) && ml != null) found = true;
+                else if (!string.IsNullOrEmpty(fallbackKey) && limits.TryGetValue(fallbackKey, out ml) && ml != null) found = true;
+            }
+            ModelLimit effective = LimitsStore.Resolve(found ? ml : null);
             Dictionary<string, object> lim = new Dictionary<string, object>();
-            if (ml.context > 0) lim["context"] = ml.context;
-            if (ml.output > 0) lim["output"] = ml.output;
+            lim["context"] = effective.context;
+            lim["output"] = effective.output;
             entry["limit"] = lim;
         }
 
@@ -177,7 +185,7 @@ namespace ZentraManager
                 }
                 Dictionary<string, object> auto = new Dictionary<string, object>();
                 auto["name"] = "Auto (roteador ZENTRA) - " + CapabilityLabel(anyImages, anyAudio, anyVideo, anyPdf, anyTools);
-                ApplyLimit(auto, "auto", limits);
+                ApplyLimit(auto, "auto", "", limits);
                 ApplyCapabilities(auto, anyImages, anyAudio, anyVideo, anyPdf, anyTools);
                 models["auto"] = auto;
                 foreach (Provider p in cfg.Cadeia)
@@ -185,19 +193,8 @@ namespace ZentraManager
                     if (p == null || string.IsNullOrWhiteSpace(p.Id)) continue;
                     Dictionary<string, object> entry = new Dictionary<string, object>();
                     entry["name"] = Cap(p.Id) + " (via ZENTRA) - " + CapabilityLabel(p.SupportsImages, p.SupportsAudio, p.SupportsVideo, p.SupportsPdf, p.SupportsTools);
-                    ApplyLimit(entry, p.Id, limits);
+                    ApplyLimit(entry, p.Id, p.Model, limits);
                     ApplyCapabilities(entry, p.SupportsImages, p.SupportsAudio, p.SupportsVideo, p.SupportsPdf, p.SupportsTools);
-                    if (!entry.ContainsKey("limit") && !string.IsNullOrWhiteSpace(p.Model) && limits.ContainsKey(p.Model))
-                    {
-                        ModelLimit ml = limits[p.Model];
-                        if (ml != null && (ml.context > 0 || ml.output > 0))
-                        {
-                            Dictionary<string, object> lim = new Dictionary<string, object>();
-                            if (ml.context > 0) lim["context"] = ml.context;
-                            if (ml.output > 0) lim["output"] = ml.output;
-                            entry["limit"] = lim;
-                        }
-                    }
                     models[p.Id] = entry;
                 }
                 zentra["models"] = models;

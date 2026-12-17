@@ -38,7 +38,9 @@ namespace ZentraManager
             sb.Append(RouterScriptPath()).Append("\" -Port ").Append(port);
             sb.Append(" -ConfigPath \"").Append(AppPaths.ProvidersFile).Append("\"");
             sb.Append(" -DataDir \"").Append(AppPaths.DataFolder).Append("\"");
-            sb.Append(" -WatchPid 0 -IdleMinutes 0\r\n");
+            sb.Append(" -WatchPid 0 -IdleMinutes 0");
+            if (AppSettings.Current != null && AppSettings.Current.LogsEnabled) sb.Append(" -EnableLogging");
+            sb.Append("\r\n");
             return sb.ToString();
         }
 
@@ -103,7 +105,8 @@ namespace ZentraManager
             sb.Append("$data = ").Append(PsSingleQuote(AppPaths.DataFolder)).Append("\r\n");
             sb.Append("$port = ").Append(port).Append("\r\n");
             sb.Append("$url = 'http://127.0.0.1:' + $port + '/health'\r\n");
-            sb.Append("$child = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File \"' + $script + '\" -Port ' + $port + ' -ConfigPath \"' + $config + '\" -DataDir \"' + $data + '\" -WatchPid 0 -IdleMinutes 0'\r\n");
+            string logging = (AppSettings.Current != null && AppSettings.Current.LogsEnabled) ? " -EnableLogging" : "";
+            sb.Append("$child = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File \"' + $script + '\" -Port ' + $port + ' -ConfigPath \"' + $config + '\" -DataDir \"' + $data + '\" -WatchPid 0 -IdleMinutes 0").Append(logging).Append("'\r\n");
             sb.Append("while ($true) {\r\n");
             sb.Append("    $ok = $false\r\n");
             sb.Append("    try { $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 2; $ok = ($r.StatusCode -eq 200) } catch { $ok = $false }\r\n");

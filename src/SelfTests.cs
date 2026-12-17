@@ -303,12 +303,14 @@ namespace ZentraManager
             a.Cadeia.Add(new Provider { Id = "groq", Model = "m1", BaseUrl = "https://example.com/v1/chat/completions", KeySource = "env:G", SupportsImages = false, SupportsTools = true });
             a.Cadeia.Add(new Provider { Id = "gemini", Model = "m2", BaseUrl = "https://example.com/v1/chat/completions", KeySource = "env:G", SupportsImages = true, SupportsTools = false });
             a.Cadeias["code"] = new List<string>(new string[] { "groq", "gemini" });
+            a.OrchestratorEnabled = true;
             a.Salvar();
             ConfigStore b = ConfigStore.Carregar(providers);
             Check("caps_roundtrip", b.Cadeia.Count == 2 && !b.Cadeia[0].SupportsImages && b.Cadeia[0].SupportsTools && b.Cadeia[1].SupportsImages && !b.Cadeia[1].SupportsTools, "supports_images and supports_tools persisted in providers.json");
             List<string> chain;
             b.Cadeias.TryGetValue("code", out chain);
             Check("chains_roundtrip", chain != null && chain.Count == 2 && chain[0] == "groq" && chain[1] == "gemini", "named chain persisted with order");
+            Check("orchestrator_roundtrip", b.OrchestratorEnabled && a.Equivalent(b), "orchestrator_enabled persisted in providers.json and compared in Equivalent");
             Check("caps_equivalent", a.Equivalent(b), "equivalent reads capabilities and chains");
             chain.Reverse();
             Check("caps_equivalent_diff", !a.Equivalent(b), "different chain order is not equivalent");
@@ -343,7 +345,17 @@ namespace ZentraManager
                 string nameAuto = mAuto != null && mAuto.ContainsKey("name") ? Convert.ToString(mAuto["name"]) : "";
                 Check("opencode_name_capabilities", nameGemini.IndexOf(I18n.T("cap_image"), StringComparison.Ordinal) >= 0 && nameGroq.IndexOf(I18n.T("cap_tools"), StringComparison.Ordinal) >= 0 && nameGroq.IndexOf(I18n.T("cap_image"), StringComparison.Ordinal) < 0 && nameAuto.IndexOf(I18n.T("cap_image"), StringComparison.Ordinal) >= 0 && nameAuto.IndexOf(I18n.T("cap_tools"), StringComparison.Ordinal) >= 0, "model display names include visible capabilities: " + nameAuto + " | " + nameGemini + " | " + nameGroq);
                 Dictionary<string, object> lim = mGemini != null && mGemini.ContainsKey("limit") ? mGemini["limit"] as Dictionary<string, object> : null;
-                Check("opencode_limit_model", lim != null && Convert.ToInt32(lim["context"]) == 131072 && Convert.ToInt32(lim["output"]) == 65536 && mGroq != null && !mGroq.ContainsKey("limit"), "limit written only on the configured model");
+                Dictionary<string, object> limGroq = mGroq != null && mGroq.ContainsKey("limit") ? mGroq["limit"] as Dictionary<string, object> : null;
+                Dictionary<string, object> limAuto = mAuto != null && mAuto.ContainsKey("limit") ? mAuto["limit"] as Dictionary<string, object> : null;
+                Check("opencode_limit_model", lim != null && Convert.ToInt32(lim["context"]) == 131072 && Convert.ToInt32(lim["output"]) == 65536, "configured model limit written to opencode.json");
+                Check("opencode_limit_defaults", limGroq != null && Convert.ToInt32(limGroq["context"]) == LimitsStore.DefaultContext && Convert.ToInt32(limGroq["output"]) == LimitsStore.DefaultOutput
+                    && limAuto != null && Convert.ToInt32(limAuto["context"]) == LimitsStore.DefaultContext && Convert.ToInt32(limAuto["output"]) == LimitsStore.DefaultOutput
+                    && LimitsStore.DefaultContext == 200000, "unconfigured models receive 200000/32768 default instead of no limit");
+                ModelLimit resolvedZero = LimitsStore.Resolve(0, 0);
+                ModelLimit resolvedPartial = LimitsStore.Resolve(-5, 8192);
+                Check("limits_resolve_defaults", resolvedZero.context == 200000 && resolvedZero.output == 32768 && resolvedPartial.context == 200000 && resolvedPartial.output == 8192, "zero/negative fields fall back to defaults individually");
+                Dictionary<string, ModelLimit> savedLimits = LimitsStore.Load();
+                Check("limits_load_normalizes", savedLimits.ContainsKey("gemini") && savedLimits["gemini"].context == 131072 && savedLimits["gemini"].output == 65536, "limits.json roundtrip keeps valid values");
             }
             finally
             {
@@ -514,6 +526,16 @@ namespace ZentraManager
             string taskScript = RouterAutomation.BuildTaskScript(9123);
             Check("task_script_keeps_router_alive", taskScript.Contains("router.ps1") && taskScript.Contains("/health") && taskScript.Contains("Start-Process -FilePath $ps") && taskScript.Contains("-WatchPid 0 -IdleMinutes 0") && taskScript.Contains("$port = 9123") && taskScript.Contains("'http://127.0.0.1:' + $port + '/health'"), "watchdog script relaunches router.ps1 hidden when /health fails, with configured port and no owner or idle timeout");
             Check("task_name_defined", RouterAutomation.TaskName == "ZENTRA Router" && RouterAutomation.TaskScriptPath().EndsWith(RouterAutomation.TaskScriptName), "task name for schtasks create/delete and watchdog script path");
+            bool oldLogs = AppSettings.Current.LogsEnabled;
+            try
+            {
+                AppSettings.Current.LogsEnabled = false;
+                bool offNoFlag = !RouterAutomation.BuildStartupScript(9123).Contains("-EnableLogging") && !RouterAutomation.BuildTaskScript(9123).Contains("-EnableLogging");
+                AppSettings.Current.LogsEnabled = true;
+                bool onFlag = RouterAutomation.BuildStartupScript(9123).Contains("-EnableLogging") && RouterAutomation.BuildTaskScript(9123).Contains("-EnableLogging");
+                Check("automation_logging_flag", offNoFlag && onFlag, "startup and watchdog scripts pass -EnableLogging only when diagnostic logs are enabled");
+            }
+            finally { AppSettings.Current.LogsEnabled = oldLogs; }
 
             string on = RouterAutomation.Apply(true, 9123, desktop, startup);
             string stopPath = Path.Combine(desktop, RouterAutomation.StopScriptName);
