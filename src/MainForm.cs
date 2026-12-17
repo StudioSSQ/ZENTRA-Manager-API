@@ -40,8 +40,18 @@ namespace ZentraManager
             if (!previewOnly) SynchronizeConnection(false);
             if (!previewOnly && AppSettings.Current.StartWithWindows)
             {
-                RouterAutomation.Apply(true, cfg.Porta);
-                RouterAutomation.ApplyTask(true, cfg.Porta);
+                // So reaplica quando o conteudo gerado realmente mudou (porta/logs),
+                // evitando chamar schtasks a cada abertura do aplicativo.
+                try
+                {
+                    string startupPath = Path.Combine(RouterAutomation.StartupFolder(), RouterAutomation.StartupScriptName);
+                    if (!File.Exists(startupPath) || File.ReadAllText(startupPath) != RouterAutomation.BuildStartupScript(cfg.Porta))
+                        RouterAutomation.Apply(true, cfg.Porta);
+                    string taskPath = RouterAutomation.TaskScriptPath();
+                    if (!File.Exists(taskPath) || File.ReadAllText(taskPath) != RouterAutomation.BuildTaskScript(cfg.Porta))
+                        RouterAutomation.ApplyTask(true, cfg.Porta);
+                }
+                catch (Exception ex) { Diagnostics.Record("router", "autostart_check_error", ex.GetType().Name); }
             }
             if (!previewOnly) Shown += delegate { StartAutoUpdate(); EnsureRouterStarted(); };
         }
@@ -500,6 +510,7 @@ namespace ZentraManager
             {
                 if (!File.Exists(AppPaths.RouterExe)) return;
                 string arguments = "start --port " + port + " --config \"" + AppPaths.ProvidersFile + "\" --data-dir \"" + AppPaths.DataFolder + "\"";
+                if (AppSettings.Current != null && AppSettings.Current.LogsEnabled) arguments += " -EnableLogging";
                 System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(AppPaths.RouterExe, arguments);
                 psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
                 using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(psi)) { }
@@ -625,7 +636,6 @@ namespace ZentraManager
         private void OpenSettings()
         {
             if (dirty) { UiMessageBox.Show(this, I18n.T("save_before_settings"), I18n.T("settings"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
-            string oldData = AppPaths.DataFolder;
             using (SettingsForm form = new SettingsForm(cfg,
                 delegate { using (ConnectionForm f = new ConnectionForm(cfg)) f.ShowDialog(this); UpdateConnectionStatus(); },
                 delegate { OpenDataFolder(); },
@@ -636,12 +646,22 @@ namespace ZentraManager
                 {
                     using (RepairForm rf = new RepairForm(cfg)) rf.ShowDialog(this);
                     CheckHealth(false);
+                },
+                delegate
+                {
+                    SynchronizeConnection(false);
+                    LoadGrid();
+                    UpdateConnectionStatus();
                 }))
             {
-                if (form.ShowDialog(this) != DialogResult.OK) return;
+                DialogResult result = form.ShowDialog(this);
+                // Recarrega sempre: cadeias/orquestrador podem ter sido salvos na aba API
+                // mesmo quando o usuario fecha a janela pelo Cancelar.
+                cfg = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                if (result == DialogResult.OK) BuildInterface();
+                else UpdateConnectionStatus();
             }
-            if (!string.Equals(oldData, AppPaths.DataFolder, StringComparison.OrdinalIgnoreCase)) cfg = ConfigStore.Carregar(AppPaths.ProvidersFile);
-            BuildInterface();
+            UpdateWatchdog();
         }
 
         private void OpenDataFolder()

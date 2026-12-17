@@ -83,6 +83,11 @@ namespace ZentraManager
         // Cadeias nomeadas por especialidade: "code" -> [groq, kilo], "music" -> [...].
         // O cliente pede model: "code" e o roteador usa somente essa lista, na ordem.
         public Dictionary<string, List<string>> Cadeias = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        // Modo orquestrador (opt-in): quando ativo, o roteador escolhe primeiro
+        // um provedor especializado na capacidade pedida (imagem, ferramentas,
+        // cadeia nomeada) e, se ele falhar/esgotar, tenta outro provedor que
+        // sirva antes de desistir. Desligado, a ordem classica e mantida.
+        public bool OrchestratorEnabled = false;
 
         private static string Txt(Dictionary<string, object> d, string key)
         {
@@ -207,6 +212,7 @@ namespace ZentraManager
             if (root.ContainsKey("chain")) c.Cadeia = ReadProviders(root["chain"]);
             if (root.ContainsKey("disabled")) c.Desativados = ReadProviders(root["disabled"]);
             if (root.ContainsKey("chains")) c.Cadeias = ReadChains(root["chains"]);
+            c.OrchestratorEnabled = Bool(root, "orchestrator_enabled", false);
             if (root.ContainsKey("cooldown_seconds"))
             {
                 Dictionary<string, object> cd = root["cooldown_seconds"] as Dictionary<string, object>;
@@ -307,6 +313,7 @@ namespace ZentraManager
             WriteList(sb, "chain", Cadeia, true);
             WriteList(sb, "disabled", Desativados, true);
             WriteChains(sb, Cadeias, true);
+            sb.Append("  \"orchestrator_enabled\": ").Append(OrchestratorEnabled ? "true" : "false").Append(",\r\n");
             sb.Append("  \"cooldown_seconds\": {\r\n");
             for (int i = 0; i < CooldownOrdem.Count; i++)
             {
@@ -329,6 +336,7 @@ namespace ZentraManager
         public bool Equivalent(ConfigStore other)
         {
             if (other == null || Porta != other.Porta || Timeout != other.Timeout) return false;
+            if (OrchestratorEnabled != other.OrchestratorEnabled) return false;
             if (!SameProviders(Cadeia, other.Cadeia) || !SameProviders(Desativados, other.Desativados)) return false;
             if (CooldownOrdem.Count != other.CooldownOrdem.Count || CooldownValor.Count != other.CooldownValor.Count) return false;
             for (int i = 0; i < CooldownOrdem.Count; i++)

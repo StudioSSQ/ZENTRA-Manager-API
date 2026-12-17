@@ -28,7 +28,8 @@ namespace ZentraManager
             Application.ThreadException += delegate(object s, System.Threading.ThreadExceptionEventArgs e)
             {
                 Diagnostics.Record("fatal", "ui_exception", e.Exception.GetType().Name + ": " + e.Exception.Message);
-                MessageBox.Show(I18n.T("fatal_message", Diagnostics.Sanitize(e.Exception.Message)), I18n.T("fatal_title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                try { UiMessageBox.Show(I18n.T("fatal_message", Diagnostics.Sanitize(e.Exception.Message)), I18n.T("fatal_title"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                catch { try { MessageBox.Show(I18n.T("fatal_message", Diagnostics.Sanitize(e.Exception.Message)), I18n.T("fatal_title"), MessageBoxButtons.OK, MessageBoxIcon.Error); } catch { } }
             };
             AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
             {
@@ -61,7 +62,8 @@ namespace ZentraManager
             catch (Exception ex)
             {
                 Diagnostics.Record("fatal", "startup_exception", ex.GetType().Name + ": " + ex.Message);
-                MessageBox.Show(I18n.T("fatal_message", Diagnostics.Sanitize(ex.Message)), I18n.T("fatal_title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                try { UiMessageBox.Show(I18n.T("fatal_message", Diagnostics.Sanitize(ex.Message)), I18n.T("fatal_title"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                catch { try { MessageBox.Show(I18n.T("fatal_message", Diagnostics.Sanitize(ex.Message)), I18n.T("fatal_title"), MessageBoxButtons.OK, MessageBoxIcon.Error); } catch { } }
                 return 1;
             }
         }

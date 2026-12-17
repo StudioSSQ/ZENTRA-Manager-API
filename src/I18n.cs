@@ -238,7 +238,7 @@ namespace ZentraManager
             Add("api_limits_context", "Contexto (tokens)", "Context (tokens)");
             Add("api_limits_output", "Saida (tokens)", "Output (tokens)");
             Add("api_limits_save", "Salvar limites", "Save limits");
-            Add("api_limits_help", "Zero significa nao especificar (usa o default do aplicativo de conversa). Valores maiores que o limite real do provedor podem causar erro.", "Zero means unspecified (uses chat application default). Values above the provider's real limit may cause errors.");
+            Add("api_limits_help", "Valores vazios ou zero usam o padrão do ZENTRA (contexto 200.000, saída 32.768 tokens). Valores acima do limite real do provedor podem causar erro.", "Empty or zero values use the ZENTRA default (context 200,000, output 32,768 tokens). Values above the provider's real limit may cause errors.");
             Add("connect_selected", "Conectar automaticamente", "Connect automatically");
             Add("start_router", "Iniciar roteador", "Start router");
             Add("copy_details", "Copiar dados de conexão", "Copy connection details");
@@ -354,8 +354,9 @@ namespace ZentraManager
             Add("integration_limits_context", "Contexto (tokens)", "Context (tokens)");
             Add("integration_limits_output", "Saída (tokens)", "Output (tokens)");
             Add("integration_limits_save", "Salvar limites", "Save limits");
-            Add("integration_limits_help", "Zero significa não especificar (usa o padrão do aplicativo de conversa). Valores acima do limite real do provedor podem causar erro.", "Zero means unspecified (uses chat application default). Values above the provider's real limit may cause errors.");
+            Add("integration_limits_help", "Cada modelo sempre tem contexto e saída definidos: o padrão do ZENTRA é contexto 200.000 e saída 32.768 tokens. Valores vazios ou zero voltam ao padrão; valores acima do limite real do provedor podem causar erro.", "Every model always has context and output defined: the ZENTRA default is context 200,000 and output 32,768 tokens. Empty or zero values fall back to the default; values above the provider's real limit may cause errors.");
             Add("integration_limits_saved", "Limites salvos.", "Limits saved.");
+            Add("integration_limits_synced", "OpenCode atualizado ({0} modelos).", "OpenCode updated ({0} models).");
             Add("integration_limits_exceeds", "O valor excede o limite real do provedor ({0} tokens).", "The value exceeds the provider's real limit ({0} tokens).");
             Add("show_tooltips", "Mostrar dicas ao passar o mouse", "Show hover tips");
             Add("col_capabilities", "Capacidades", "Capabilities");
@@ -424,6 +425,51 @@ namespace ZentraManager
             Add("updates_manual_needed", "Há itens destrutivos marcados na aba Atualizações; a atualização automática foi adiada e precisa ser confirmada manualmente nessa aba.", "Destructive items are checked in the Updates tab; the automatic update was postponed and must be confirmed manually there.");
             Add("opencode_auto_synced", "Configuração do OpenCode sincronizada automaticamente ({0} modelos).", "OpenCode configuration synchronized automatically ({0} models).");
             Add("updates_confirm_body", "Atualização {0} verificada.\n\nO que será alterado:\n{1}\n\nO que será preservado:\n{2}\n\nDeseja instalar agora e reiniciar o aplicativo?", "Update {0} verified.\n\nWhat will be changed:\n{1}\n\nWhat will be preserved:\n{2}\n\nInstall now and restart the application?");
+
+            Add("orchestrator_enabled", "Ativar modo orquestrador", "Enable orchestrator mode");
+            Add("orchestrator_help", "Com o modo orquestrador ativo, o roteador escolhe primeiro o provedor especializado naquilo que o pedido precisa (imagem, ferramentas ou a cadeia nomeada). Se esse provedor falhar ou esgotar, ele passa para outro provedor que atenda ao pedido antes de desistir. Desligado, mantém a ordem normal da cadeia.", "With orchestrator mode on, the router first picks the provider specialized in what the request needs (image, tools, or the named chain). If that provider fails or runs out, it moves to another provider that fits the request before giving up. Off keeps the normal chain order.");
+
+            Add("tip_cancel", "Fecha as configurações sem salvar.", "Closes settings without saving.");
+            Add("tip_theme", "Escolhe entre tema escuro, claro ou personalizado.", "Choose dark, light, or custom theme.");
+            Add("tip_theme_background", "Escolhe a cor de fundo do tema personalizado.", "Choose the custom theme background color.");
+            Add("tip_theme_text", "Escolhe a cor do texto do tema personalizado.", "Choose the custom theme text color.");
+            Add("tip_theme_accent", "Escolhe a cor de destaque do tema personalizado.", "Choose the custom theme accent color.");
+            Add("tip_theme_reset", "Volta ao tema escuro e às cores padrão.", "Restores the dark theme and default colors.");
+            Add("tip_language", "Escolhe o idioma da interface (português ou inglês).", "Choose the interface language (Portuguese or English).");
+            Add("tip_desktop_shortcut", "Cria ou remove o atalho do ZENTRA na área de trabalho.", "Creates or removes the ZENTRA desktop shortcut.");
+            Add("tip_taskbar_shortcut", "Pede ao Windows para fixar ou desafixar o ZENTRA na barra de tarefas.", "Asks Windows to pin or unpin ZENTRA on the taskbar.");
+            Add("tip_close_router", "Quando marcado, encerra o roteador ao fechar o aplicativo.", "When checked, stops the router when the app closes.");
+            Add("tip_keep_in_tray", "Quando marcado, fechar a janela mantém o ZENTRA na bandeja do Windows.", "When checked, closing the window keeps ZENTRA in the Windows tray.");
+            Add("tip_start_with_windows", "Cria o auto-start e a tarefa agendada que mantêm o roteador no ar ao ligar o Windows.", "Creates the auto-start and scheduled task that keep the router running when Windows starts.");
+            Add("tip_show_tooltips", "Liga ou desliga estas dicas ao passar o mouse.", "Turns these hover tips on or off.");
+            Add("tip_logs_enabled", "Liga os logs de diagnóstico no app e no roteador. Nada é enviado automaticamente.", "Enables diagnostic logs in the app and router. Nothing is sent automatically.");
+            Add("tip_open_logs", "Abre a pasta de logs no Explorer.", "Opens the logs folder in Explorer.");
+            Add("tip_export_report_settings", "Exporta um relatório filtrado para revisar antes de enviar.", "Exports a filtered report to review before sending.");
+            Add("tip_clear_session", "Limpa os eventos guardados apenas na memória desta sessão.", "Clears events kept in memory for this session only.");
+            Add("tip_refresh_state", "Consulta o roteador e atualiza o estado dos provedores.", "Queries the router and refreshes provider status.");
+            Add("tip_clear_cooldowns", "Devolve à fila agora todos os provedores em espera.", "Returns every provider in cooldown to the queue now.");
+            Add("tip_stop_router_settings", "Encerra o roteador agora.", "Stops the router now.");
+            Add("tip_repair_settings", "Abre o assistente de reparo de conexão.", "Opens the connection repair wizard.");
+            Add("tip_auto_update", "Liga a busca e instalação automática de atualizações.", "Enables automatic update checking and installation.");
+            Add("tip_check_updates", "Verifica agora se há uma versão nova.", "Checks now for a new version.");
+            Add("tip_update_scope", "Escolha o que a atualização pode alterar; o que ficar desmarcado é preservado.", "Choose what the update may change; unchecked items are preserved.");
+            Add("tip_api_token", "Token local do roteador. Use-o como chave de API nos aplicativos de conversa.", "Local router token. Use it as the API key in chat applications.");
+            Add("tip_show_api_token", "Mostra ou esconde o token na tela.", "Shows or hides the token on screen.");
+            Add("tip_sync_all", "Sincroniza a lista de modelos do ZENTRA em todos os aplicativos detectados.", "Syncs the ZENTRA model list into every detected application.");
+            Add("tip_add_unknown", "Cadastra manualmente um aplicativo por nome e caminho do arquivo de configuração.", "Manually registers an application by name and configuration file path.");
+            Add("tip_integrations_grid", "Selecione um aplicativo para ver o diff, sincronizar ou desfazer.", "Select an application to view the diff, sync, or revert.");
+            Add("tip_integration_diff", "Mostra como o arquivo do aplicativo ficaria após sincronizar.", "Shows how the application file would look after syncing.");
+            Add("tip_integration_sync", "Aplica a lista de modelos do ZENTRA no aplicativo selecionado, com backup antes.", "Applies the ZENTRA model list to the selected application, with a backup first.");
+            Add("tip_integration_revert", "Restaura o backup mais recente do aplicativo selecionado.", "Restores the latest backup of the selected application.");
+            Add("tip_limits_grid", "Edite o contexto e a saída (tokens) de cada modelo. O padrão é 200.000 / 32.768.", "Edit context and output (tokens) for each model. Default is 200,000 / 32,768.");
+            Add("tip_limits_save", "Grava limits.json e sincroniza o opencode.json quando ele existir.", "Saves limits.json and syncs opencode.json when present.");
+            Add("tip_chains_list", "Cadeias nomeadas por assunto; selecione uma para editar.", "Topic-named chains; select one to edit.");
+            Add("tip_chains_providers", "Marque os provedores que participam desta cadeia.", "Check the providers that belong to this chain.");
+            Add("tip_chain_name", "Nome curto da cadeia usado no campo model do cliente.", "Short chain name used in the client's model field.");
+            Add("tip_chain_new", "Limpa o formulário para criar uma nova cadeia.", "Clears the form to create a new chain.");
+            Add("tip_chain_save", "Grava a cadeia em providers.json.", "Saves the chain to providers.json.");
+            Add("tip_chain_remove", "Remove a cadeia selecionada de providers.json.", "Removes the selected chain from providers.json.");
+            Add("tip_orchestrator", "Liga o roteamento por especialidade/capacidade com troca para especialista e fallback.", "Enables routing by specialty/capability with specialist switching and fallback.");
         }
 
         private static void Add(string key, string pt, string en)

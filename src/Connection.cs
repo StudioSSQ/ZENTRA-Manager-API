@@ -170,6 +170,7 @@ namespace ZentraManager
             {
                 if (!File.Exists(AppPaths.RouterExe)) throw new FileNotFoundException("router launcher not found");
                 string arguments = command + " --port " + port + " --config \"" + AppPaths.ProvidersFile + "\" --data-dir \"" + AppPaths.DataFolder + "\"";
+                if (AppSettings.Current != null && AppSettings.Current.LogsEnabled) arguments += " -EnableLogging";
                 ProcessStartInfo psi = new ProcessStartInfo(AppPaths.RouterExe, arguments);
                 psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.WindowStyle = ProcessWindowStyle.Hidden;
                 using (Process p = Process.Start(psi)) p.WaitForExit(15000);

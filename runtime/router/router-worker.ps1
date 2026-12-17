@@ -64,18 +64,24 @@ try {
 
     $faltas = New-Object System.Collections.ArrayList
     $swAll = [Diagnostics.Stopwatch]::StartNew()
-    $order = Get-ChainOrder $cfg $alias
+    $caps = Get-RequestCapabilities $body
+    $isMultimodal = $caps.images
+    $order = Get-ChainOrder $cfg $alias $body
+    $ordemIds = (@($order) | ForEach-Object { [string]$_.id }) -join '>'
+    Write-RouterLog $LogPath ("REQ alias={0} stream={1} imagem={2} ferramentas={3} bytes={4} ordem={5}" -f $alias, $stream, $isMultimodal, $caps.tools, $body.Length, $ordemIds)
 
     # Detecao multimodal: se a requisicao contem imagem, filtra apenas provedores que suportam imagens
-    $isMultimodal = Is-Multimodal $body
-    Write-RouterLog $LogPath ("DEBUG multimodal: isMultimodal=$isMultimodal alias=$alias body_len=$($body.Length)")
     if ($isMultimodal) {
-        $order = $order | Where-Object { $_.supports_images -eq $true }
+        $order = @($order | Where-Object { $_.supports_images -eq $true })
         if ($order.Count -eq 0) {
+            Write-RouterLog $LogPath ("MULTIMODAL alias={0} :: nenhum provedor suporta imagem" -f $alias)
             Write-JsonToContext $ctx 400 @{ error = @{ message = "Roteador: nenhum provedor da cadeia suporta imagem"; type = 'multimodal_no_provider' } }
             return
         }
         Write-RouterLog $LogPath ("MULTIMODAL alias={0} :: {1} provedores suportam imagem" -f $alias, $order.Count)
+    }
+    if (Test-OrchestratorEnabled $cfg) {
+        Write-RouterLog $LogPath ("ORQUESTRADOR alias={0} imagem={1} ferramentas={2} ordem={3}" -f $alias, $isMultimodal, $caps.tools, $ordemIds)
     }
 
     # 1a passada: so provedores fora de cooldown. Se todos estiverem em cooldown,

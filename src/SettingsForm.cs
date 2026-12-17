@@ -20,6 +20,8 @@ namespace ZentraManager
         private readonly Action clearCooldownsAction;
         private readonly Action stopRouterAction;
         private readonly Action repairAction;
+        private readonly Action providersChangedAction;
+        private Action loadLimitsAction;
         private readonly ComboBox cboLanguage = new ThemedComboBox();
         private readonly TextBox txtData = Ui.TextBox(false);
         private readonly CheckBox chkDesktop = new ThemedCheckBox();
@@ -36,6 +38,7 @@ namespace ZentraManager
         private readonly TextBox txtApiUrl = Ui.TextBox(false);
         private readonly TextBox txtApiToken = Ui.TextBox(false);
         private readonly CheckBox chkShowToken = new ThemedCheckBox();
+        private readonly CheckBox chkOrchestrator = new ThemedCheckBox();
         private readonly Button btnCopyUrl = Ui.Button(I18n.T("api_copy_url"), false, 130);
         private readonly Button btnCopyToken = Ui.Button(I18n.T("api_copy_key"), false, 130);
         private readonly Button btnRotateKey = Ui.Button(I18n.T("api_rotate_key"), false, 150);
@@ -56,11 +59,12 @@ namespace ZentraManager
         private Color customText = Color.FromArgb(230, 230, 230);
         private Color customAccent = Color.FromArgb(37, 99, 235);
 
-        public SettingsForm(ConfigStore config, Action connect = null, Action openDataFolder = null, Action refresh = null, Action clearCooldowns = null, Action stopRouter = null, Action repair = null)
+        public SettingsForm(ConfigStore config, Action connect = null, Action openDataFolder = null, Action refresh = null, Action clearCooldowns = null, Action stopRouter = null, Action repair = null, Action providersChanged = null)
         {
             cfg = config;
             connectAction = connect; openDataFolderAction = openDataFolder; refreshAction = refresh;
             clearCooldownsAction = clearCooldowns; stopRouterAction = stopRouter; repairAction = repair;
+            providersChangedAction = providersChanged;
             Text = I18n.T("settings"); Ui.SetIcon(this);
             StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(720, 520); MinimumSize = new Size(620, 460);
             Font = new Font("Segoe UI", 9F); BackColor = Ui.Background; Padding = new Padding(12);
@@ -78,6 +82,7 @@ namespace ZentraManager
             Button save = Ui.Button(I18n.T("save"), true, 110); save.Name = "btnSettingsSave"; buttons.Controls.Add(save);
             tips.SetToolTip(save, I18n.T("tip_settings_save"));
             Button cancel = Ui.Button(I18n.T("cancel"), false, 110); cancel.DialogResult = DialogResult.Cancel; buttons.Controls.Add(cancel);
+            tips.SetToolTip(cancel, I18n.T("tip_cancel"));
             AcceptButton = save; CancelButton = cancel;
             save.Click += delegate { SaveSettings(); };
             Ui.ApplyTheme(this);
@@ -136,6 +141,11 @@ namespace ZentraManager
             lblThemeContrast.ForeColor = Ui.Warning; lblThemeContrast.Name = "lblThemeContrast"; lblThemeContrast.Margin = new Padding(0, 6, 0, 10);
             table.Controls.Add(lblThemeContrast, 1, 5);
             btnThemeReset.Name = "btnThemeReset"; table.Controls.Add(btnThemeReset, 1, 6);
+            tips.SetToolTip(cboTheme, I18n.T("tip_theme"));
+            tips.SetToolTip(btnThemeBackground, I18n.T("tip_theme_background"));
+            tips.SetToolTip(btnThemeText, I18n.T("tip_theme_text"));
+            tips.SetToolTip(btnThemeAccent, I18n.T("tip_theme_accent"));
+            tips.SetToolTip(btnThemeReset, I18n.T("tip_theme_reset"));
             return page;
         }
 
@@ -223,6 +233,13 @@ namespace ZentraManager
             chkStartup.Checked = AppSettings.Current.StartWithWindows; table.Controls.Add(chkStartup, 1, 9);
             chkShowTooltips.Name = "chkShowTooltips"; chkShowTooltips.Text = I18n.T("show_tooltips"); chkShowTooltips.AutoSize = true;
             chkShowTooltips.Checked = AppSettings.Current.ShowTooltips; table.Controls.Add(chkShowTooltips, 1, 10);
+            tips.SetToolTip(cboLanguage, I18n.T("tip_language"));
+            tips.SetToolTip(chkDesktop, I18n.T("tip_desktop_shortcut"));
+            tips.SetToolTip(chkTaskbar, I18n.T("tip_taskbar_shortcut"));
+            tips.SetToolTip(chkCloseRouter, I18n.T("tip_close_router"));
+            tips.SetToolTip(chkTray, I18n.T("tip_keep_in_tray"));
+            tips.SetToolTip(chkStartup, I18n.T("tip_start_with_windows"));
+            tips.SetToolTip(chkShowTooltips, I18n.T("tip_show_tooltips"));
             return page;
         }
 
@@ -250,6 +267,14 @@ namespace ZentraManager
             refresh.Click += delegate { if (refreshAction != null) refreshAction(); };
             clearCooldowns.Click += delegate { if (clearCooldownsAction != null) clearCooldownsAction(); };
             stop.Click += delegate { if (stopRouterAction != null) stopRouterAction(); };
+            tips.SetToolTip(chkLogs, I18n.T("tip_logs_enabled"));
+            tips.SetToolTip(open, I18n.T("tip_open_logs"));
+            tips.SetToolTip(export, I18n.T("tip_export_report_settings"));
+            tips.SetToolTip(clear, I18n.T("tip_clear_session"));
+            tips.SetToolTip(refresh, I18n.T("tip_refresh_state"));
+            tips.SetToolTip(clearCooldowns, I18n.T("tip_clear_cooldowns"));
+            tips.SetToolTip(stop, I18n.T("tip_stop_router_settings"));
+            tips.SetToolTip(repair, I18n.T("tip_repair_settings"));
             return page;
         }
 
@@ -320,6 +345,9 @@ namespace ZentraManager
             table.Controls.Add(neverTitle, 0, 8); table.SetColumnSpan(neverTitle, 2);
             Label neverList = new Label { Name = "lblUpdateNever", Text = I18n.T("updates_never_list"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 10) };
             table.Controls.Add(neverList, 0, 9); table.SetColumnSpan(neverList, 2);
+            tips.SetToolTip(chkUpdates, I18n.T("tip_auto_update"));
+            tips.SetToolTip(btnCheck, I18n.T("tip_check_updates"));
+            tips.SetToolTip(gridUpdateScope, I18n.T("tip_update_scope"));
             return page;
         }
 
@@ -349,7 +377,7 @@ namespace ZentraManager
             TabPage page = new TabPage(I18n.T("settings_api"));
             page.Name = "tabSettingsApi"; page.BackColor = Ui.Background; page.Padding = new Padding(18);
             page.AutoScroll = true;
-            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 20 };
+            TableLayoutPanel table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 22 };
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             page.Controls.Add(table);
 
@@ -359,6 +387,7 @@ namespace ZentraManager
             table.Controls.Add(lblUrl, 0, 0);
             Panel urlPanel = new Panel { Dock = DockStyle.Fill, Height = 31, Margin = new Padding(0, 0, 0, 14) };
             txtApiUrl.Name = "txtApiEndpoint"; txtApiUrl.ReadOnly = true; txtApiUrl.Text = baseUrl; txtApiUrl.Dock = DockStyle.Fill;
+            tips.SetToolTip(txtApiUrl, I18n.T("tip_copy_url"));
             btnCopyUrl.Name = "btnCopyApiUrl"; btnCopyUrl.Dock = DockStyle.Right; btnCopyUrl.Margin = new Padding(0);
             btnCopyUrl.Click += delegate { CopyText(baseUrl); };
             tips.SetToolTip(btnCopyUrl, I18n.T("tip_copy_url"));
@@ -371,6 +400,7 @@ namespace ZentraManager
             Panel tokenPanel = new Panel { Dock = DockStyle.Fill, Height = 31, Margin = new Padding(0, 0, 0, 8) };
             txtApiToken.Name = "txtApiToken"; txtApiToken.ReadOnly = true; txtApiToken.Dock = DockStyle.Fill;
             txtApiToken.PasswordChar = '•';
+            tips.SetToolTip(txtApiToken, I18n.T("tip_api_token"));
             btnCopyToken.Name = "btnCopyApiToken"; btnCopyToken.Dock = DockStyle.Right; btnCopyToken.Margin = new Padding(0);
             btnCopyToken.Click += delegate { if (apiToken.Length > 0) CopyText(apiToken); };
             tips.SetToolTip(btnCopyToken, I18n.T("tip_copy_key"));
@@ -384,6 +414,7 @@ namespace ZentraManager
 
             chkShowToken.Name = "chkShowApiToken"; chkShowToken.Text = I18n.T("api_show_key"); chkShowToken.AutoSize = true; chkShowToken.Margin = new Padding(0, 0, 0, 8);
             chkShowToken.CheckedChanged += delegate { ApplyTokenMask(); };
+            tips.SetToolTip(chkShowToken, I18n.T("tip_show_api_token"));
             table.Controls.Add(chkShowToken, 0, 4);
 
             lblTokenStatus.Name = "lblApiTokenStatus"; lblTokenStatus.AutoSize = true; lblTokenStatus.MaximumSize = new Size(600, 0);
@@ -395,6 +426,8 @@ namespace ZentraManager
             FlowLayoutPanel topActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 6, 0, 8) };
             Button syncAll = Ui.Button(I18n.T("integration_sync_all"), false, 260); syncAll.Name = "btnSyncAllIntegrations"; topActions.Controls.Add(syncAll);
             Button addUnknown = Ui.Button(I18n.T("integration_add_unknown"), false, 260); addUnknown.Name = "btnAddUnknownIntegration"; topActions.Controls.Add(addUnknown);
+            tips.SetToolTip(syncAll, I18n.T("tip_sync_all"));
+            tips.SetToolTip(addUnknown, I18n.T("tip_add_unknown"));
             table.Controls.Add(topActions, 0, 7);
 
             DataGridView grid = new DataGridView();
@@ -411,12 +444,16 @@ namespace ZentraManager
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colApp", HeaderText = I18n.T("integration_col_app"), Width = 140 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colStatus", HeaderText = I18n.T("integration_col_status"), Width = 140 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colId", HeaderText = "Id", Width = 0, Visible = false });
+            tips.SetToolTip(grid, I18n.T("tip_integrations_grid"));
             table.Controls.Add(grid, 0, 8);
 
             FlowLayoutPanel clientActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 8, 0, 8) };
             Button btnDiff = Ui.Button(I18n.T("integration_diff"), false, 120); btnDiff.Name = "btnIntegrationDiff"; clientActions.Controls.Add(btnDiff);
             Button btnSync = Ui.Button(I18n.T("integration_sync"), false, 120); btnSync.Name = "btnIntegrationSync"; clientActions.Controls.Add(btnSync);
             Button btnRevert = Ui.Button(I18n.T("integration_revert"), false, 120); btnRevert.Name = "btnIntegrationRevert"; clientActions.Controls.Add(btnRevert);
+            tips.SetToolTip(btnDiff, I18n.T("tip_integration_diff"));
+            tips.SetToolTip(btnSync, I18n.T("tip_integration_sync"));
+            tips.SetToolTip(btnRevert, I18n.T("tip_integration_revert"));
             table.Controls.Add(clientActions, 0, 9);
 
             table.Controls.Add(MakeSeparator(), 0, 10);
@@ -432,12 +469,14 @@ namespace ZentraManager
             limitsGrid.Dock = DockStyle.Fill;
             limitsGrid.AllowUserToAddRows = false;
             limitsGrid.RowHeadersVisible = false;
-            limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitModel", HeaderText = "Modelo", Width = 180 });
+            limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitModel", HeaderText = I18n.T("col_model"), Width = 180 });
             limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitContext", HeaderText = I18n.T("integration_limits_context"), Width = 140 });
             limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitOutput", HeaderText = I18n.T("integration_limits_output"), Width = 140 });
+            tips.SetToolTip(limitsGrid, I18n.T("tip_limits_grid"));
             limitsTable.Controls.Add(limitsGrid, 0, 0);
             FlowLayoutPanel limitsButtons = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
             Button btnSaveLimits = Ui.Button(I18n.T("integration_limits_save"), true, 140); btnSaveLimits.Name = "btnSaveLimits"; limitsButtons.Controls.Add(btnSaveLimits);
+            tips.SetToolTip(btnSaveLimits, I18n.T("tip_limits_save"));
             Label limitsHelp = new Label { Text = I18n.T("integration_limits_help"), AutoSize = true, MaximumSize = new Size(520, 0), ForeColor = Ui.Muted, Margin = new Padding(8, 6, 0, 0) };
             limitsButtons.Controls.Add(limitsHelp);
             limitsTable.Controls.Add(limitsButtons, 0, 1);
@@ -478,9 +517,25 @@ namespace ZentraManager
             chainsBar.Controls.Add(txtChainName); chainsBar.Controls.Add(btnChainNew); chainsBar.Controls.Add(btnChainSave); chainsBar.Controls.Add(btnChainRemove);
             chainsTable.Controls.Add(chainsBar, 0, 1);
             chainsTable.SetColumnSpan(chainsBar, 2);
+            tips.SetToolTip(lstChains, I18n.T("tip_chains_list"));
+            tips.SetToolTip(clbProviders, I18n.T("tip_chains_providers"));
+            tips.SetToolTip(txtChainName, I18n.T("tip_chain_name"));
+            tips.SetToolTip(btnChainNew, I18n.T("tip_chain_new"));
+            tips.SetToolTip(btnChainSave, I18n.T("tip_chain_save"));
+            tips.SetToolTip(btnChainRemove, I18n.T("tip_chain_remove"));
             table.Controls.Add(chainsBox, 0, 16);
             Label chainsHelp = new Label { Text = I18n.T("chains_help"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 8) };
             table.Controls.Add(chainsHelp, 0, 17);
+
+            chkOrchestrator.Name = "chkOrchestrator";
+            chkOrchestrator.Text = I18n.T("orchestrator_enabled");
+            chkOrchestrator.AutoSize = true;
+            chkOrchestrator.Checked = cfg.OrchestratorEnabled;
+            chkOrchestrator.Margin = new Padding(0, 4, 0, 4);
+            table.Controls.Add(chkOrchestrator, 0, 18);
+            Label orchHelp = new Label { Text = I18n.T("orchestrator_help"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 8) };
+            table.Controls.Add(orchHelp, 0, 19);
+            tips.SetToolTip(chkOrchestrator, I18n.T("tip_orchestrator"));
 
             foreach (Provider cp in cfg.Cadeia) if (cp != null && !string.IsNullOrWhiteSpace(cp.Id)) clbProviders.Items.Add(cp.Id);
             Action refreshChainList = delegate
@@ -540,6 +595,8 @@ namespace ZentraManager
                 SaveChain(cfg, name, ids);
                 refreshChainList();
                 lstChains.SelectedItem = name;
+                if (loadLimitsAction != null) loadLimitsAction();
+                if (providersChangedAction != null) providersChangedAction();
                 UiMessageBox.Show(this, I18n.T("chains_saved") + "  model: " + name, I18n.T("chains_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
             btnChainRemove.Click += delegate
@@ -554,6 +611,8 @@ namespace ZentraManager
                 refreshChainList();
                 txtChainName.Text = "";
                 clearChainChecks();
+                if (loadLimitsAction != null) loadLimitsAction();
+                if (providersChangedAction != null) providersChangedAction();
                 UiMessageBox.Show(this, I18n.T("chains_removed"), I18n.T("chains_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
 
@@ -602,6 +661,7 @@ namespace ZentraManager
                         UiMessageBox.Show(this, I18n.T("integration_sync_failed", row.Name, plan.ErrorMessage), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
+                    if (loadLimitsAction != null) loadLimitsAction();
                     UiMessageBox.Show(this, I18n.T("integration_sync_ok", row.Name), I18n.T("settings_integrations"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                     refreshGrid();
                 }
@@ -741,64 +801,34 @@ namespace ZentraManager
                 }
             };
 
-            Action loadLimits = delegate
+            loadLimitsAction = delegate
             {
                 limitsGrid.Rows.Clear();
                 Dictionary<string, ModelLimit> limits = LimitsStore.Load();
                 List<string> modelIds = new List<string>();
                 try
                 {
-                    string token = AppPaths.ReadRouterToken();
-                    if (token.Length > 0)
-                    {
-                        HttpWebRequest req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + cfg.Porta + "/v1/models");
-                        req.Method = "GET"; req.Proxy = null; req.Timeout = 3000;
-                        req.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
-                        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
-                        using (StreamReader sr = new StreamReader(resp.GetResponseStream()))
-                        {
-                            string body = sr.ReadToEnd();
-                            JavaScriptSerializer ser = new JavaScriptSerializer();
-                            Dictionary<string, object> parsed = ser.DeserializeObject(body) as Dictionary<string, object>;
-                            object[] data = parsed != null && parsed.ContainsKey("data") ? parsed["data"] as object[] : null;
-                            if (data != null)
-                            {
-                                foreach (object o in data)
-                                {
-                                    Dictionary<string, object> m = o as Dictionary<string, object>;
-                                    if (m != null && m.ContainsKey("id")) modelIds.Add(Convert.ToString(m["id"]));
-                                }
-                            }
-                        }
-                    }
+                    ConfigStore c = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                    if (c != null && c.Cadeia != null)
+                        foreach (Provider p in c.Cadeia) if (!string.IsNullOrWhiteSpace(p.Id) && !modelIds.Contains(p.Id)) modelIds.Add(p.Id);
                 }
                 catch { }
-                if (modelIds.Count == 0)
-                {
-                    try
-                    {
-                        ConfigStore c = ConfigStore.Carregar(AppPaths.ProvidersFile);
-                        if (c != null && c.Cadeia != null)
-                            foreach (Provider p in c.Cadeia) if (!string.IsNullOrWhiteSpace(p.Id)) modelIds.Add(p.Id);
-                    }
-                    catch { }
-                    if (!modelIds.Contains("auto")) modelIds.Insert(0, "auto");
-                }
+                if (!modelIds.Contains("auto")) modelIds.Insert(0, "auto");
                 foreach (string mid in modelIds)
                 {
-                    ModelLimit ml = null;
-                    if (limits != null && limits.TryGetValue(mid, out ml) && ml != null)
-                        limitsGrid.Rows.Add(mid, ml.context, ml.output);
-                    else
-                        limitsGrid.Rows.Add(mid, 0, 0);
+                    // Sempre mostra o valor efetivo (nunca 0/0): o que nao estiver
+                    // salvo recebe o padrao do aplicativo (200000 / 32768).
+                    ModelLimit ml = LimitsStore.Effective(limits, mid);
+                    limitsGrid.Rows.Add(mid, ml.context, ml.output);
                 }
             };
-            loadLimits();
+            loadLimitsAction();
 
             btnSaveLimits.Click += delegate
             {
                 try
                 {
+                    limitsGrid.EndEdit();
                     Dictionary<string, ModelLimit> toSave = new Dictionary<string, ModelLimit>(StringComparer.OrdinalIgnoreCase);
                     foreach (DataGridViewRow r in limitsGrid.Rows)
                     {
@@ -807,10 +837,25 @@ namespace ZentraManager
                         int ctx = 0, outv = 0;
                         int.TryParse(Convert.ToString(r.Cells["colLimitContext"].Value), out ctx);
                         int.TryParse(Convert.ToString(r.Cells["colLimitOutput"].Value), out outv);
-                        toSave[mid] = new ModelLimit { context = ctx, output = outv };
+                        ModelLimit resolved = LimitsStore.Resolve(ctx, outv);
+                        toSave[mid] = resolved;
                     }
                     LimitsStore.Save(toSave);
-                    UiMessageBox.Show(this, I18n.T("integration_limits_saved"), I18n.T("settings_integrations"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    loadLimitsAction();
+                    string syncNote = "";
+                    try
+                    {
+                        string opencode = OpenCodeSync.DefaultConfigPath();
+                        if (File.Exists(opencode))
+                        {
+                            ConfigStore current = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                            OpenCodeSyncResult sr = OpenCodeSync.Sync(current, opencode, OpenCodeSync.DefaultBackupRoot(), false);
+                            syncNote = sr.Ok ? " " + I18n.T("integration_limits_synced", sr.Count) : " " + I18n.T("api_sync_failed", Diagnostics.Sanitize(sr.Message));
+                        }
+                    }
+                    catch (Exception ex) { syncNote = " " + I18n.T("api_sync_failed", Diagnostics.Sanitize(ex.Message)); }
+                    Diagnostics.Record("settings", "limits_saved", "models=" + toSave.Count);
+                    UiMessageBox.Show(this, I18n.T("integration_limits_saved") + syncNote, I18n.T("settings_integrations"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 catch (Exception ex)
                 {
@@ -875,6 +920,7 @@ namespace ZentraManager
                 return;
             }
             Diagnostics.Record("settings", "opencode_sync_ok", "models=" + r.Count + "; backup=" + (r.BackupPath.Length > 0 ? "created" : "none"));
+            if (loadLimitsAction != null) loadLimitsAction();
             UiMessageBox.Show(this, I18n.T("api_sync_ok", r.Count), I18n.T("settings_api"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -1011,6 +1057,7 @@ namespace ZentraManager
             bool oldTaskbar = AppSettings.Current.TaskbarShortcut;
             bool oldDesktop = AppSettings.Current.DesktopShortcut;
             bool oldStartup = AppSettings.Current.StartWithWindows;
+            bool oldLogs = AppSettings.Current.LogsEnabled;
             string newData = txtData.Text.Trim();
             try
             {
@@ -1050,18 +1097,26 @@ namespace ZentraManager
                 }
                 if (chkDesktop.Checked != oldDesktop) ShortcutManager.ApplyDesktop(chkDesktop.Checked);
                 if (chkTaskbar.Checked != oldTaskbar) ShortcutManager.ApplyTaskbar(chkTaskbar.Checked);
-                if (chkStartup.Checked)
+                // So mexe no auto-start/tarefa agendada quando o estado muda (ou quando
+                // os logs mudaram e o roteador roda por script/tarefa), evitando
+                // reaplicar schtasks a cada salvamento.
+                bool startupChanged = chkStartup.Checked != oldStartup;
+                bool logsChanged = chkLogs.Checked != oldLogs;
+                if (startupChanged || (logsChanged && chkStartup.Checked))
                 {
-                    RouterAutomation.Apply(true, cfg.Porta);
-                    RouterAutomation.ApplyTask(true, cfg.Porta);
+                    RouterAutomation.Apply(chkStartup.Checked, cfg.Porta);
+                    RouterAutomation.ApplyTask(chkStartup.Checked, cfg.Porta);
                 }
-                else if (oldStartup)
+                bool orchChanged = chkOrchestrator.Checked != cfg.OrchestratorEnabled;
+                if (orchChanged)
                 {
-                    RouterAutomation.Apply(false, cfg.Porta);
-                    RouterAutomation.ApplyTask(false, cfg.Porta);
+                    ConfigStore disk = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                    disk.OrchestratorEnabled = chkOrchestrator.Checked;
+                    disk.Salvar();
+                    cfg.OrchestratorEnabled = chkOrchestrator.Checked;
+                    Diagnostics.Record("settings", "orchestrator", chkOrchestrator.Checked ? "enabled" : "disabled");
                 }
-                AppSettings.Current.Save();
-                Diagnostics.Record("settings", "saved", "language=" + AppSettings.Current.Language + "; logs=" + AppSettings.Current.LogsEnabled + "; auto_update=" + AppSettings.Current.AutoUpdate + "; close_router=" + AppSettings.Current.CloseRouterOnExit + "; tray=" + AppSettings.Current.KeepInTray + "; startup=" + AppSettings.Current.StartWithWindows + "; theme=" + AppSettings.Current.Theme);
+                Diagnostics.Record("settings", "saved", "language=" + AppSettings.Current.Language + "; logs=" + AppSettings.Current.LogsEnabled + "; auto_update=" + AppSettings.Current.AutoUpdate + "; close_router=" + AppSettings.Current.CloseRouterOnExit + "; tray=" + AppSettings.Current.KeepInTray + "; startup=" + AppSettings.Current.StartWithWindows + "; theme=" + AppSettings.Current.Theme + "; orchestrator=" + cfg.OrchestratorEnabled);
                 DialogResult = DialogResult.OK; Close();
             }
             catch (Exception ex)

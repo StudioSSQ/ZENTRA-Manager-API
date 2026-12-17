@@ -194,7 +194,7 @@ function Is-Multimodal([string]$body) {
     $contentArray = [regex]::Match($body, '"content"\s*:\s*\[')
     if ($contentArray.Success) {
         # Procura por "type": "image_url" ou "type": "image" dentro do array
-        $typeImage = [regex]::Match($body, '"type"\s*:\s*\"image[^\"]*\"')
+        $typeImage = [regex]::Match($body, '"type"\s*:\s*"image[^"]*"')
         if ($typeImage.Success) { return $true }
         # Also check for "image_url" as a key in content items
         $imgUrlInContent = [regex]::Match($body, '"image_url"')
@@ -203,31 +203,87 @@ function Is-Multimodal([string]$body) {
     return $false
 }
 
-function Get-ChainOrder($cfg, [string]$alias) {
-    # Cadeia nomeada por especialidade ("code", "music", ...): usa SOMENTE os
-    # provedores listados em cfg.chains.<nome>, na ordem em que foram escritos.
-    # Nao completa com o resto da cadeia: se o cliente pediu "music", apenas
-    # os provedores de musica respondem.
+function Get-RequestCapabilities([string]$body) {
+    $caps = @{ images = $false; tools = $false }
+    if (-not $body) { return $caps }
+    $caps.images = [bool](Is-Multimodal $body)
+    $caps.tools = [regex]::IsMatch($body, '"tools"\s*:\s*\[')
+    return $caps
+}
+
+function Test-OrchestratorEnabled($cfg) {
+    if ($null -eq $cfg) { return $false }
+    $prop = $cfg.PSObject.Properties['orchestrator_enabled']
+    if (-not $prop) { return $false }
+    return [bool]$prop.Value
+}
+
+function Get-ChainOrder($cfg, [string]$alias, [string]$body = '') {
+    $all = @($cfg.chain)
+    $primary = New-Object System.Collections.ArrayList
+    $hasNamed = $false
+    # Cadeia nomeada por especialidade ("code", "music", ...): usa os provedores
+    # listados em cfg.chains.<nome>, na ordem em que foram escritos.
     if ($alias -and $cfg.chains) {
         $prop = $cfg.chains.PSObject.Properties[$alias]
         if ($prop -and $prop.Value) {
-            $named = New-Object System.Collections.ArrayList
             foreach ($wanted in @($prop.Value)) {
                 $w = [string]$wanted
-                foreach ($p in $cfg.chain) {
-                    if ([string]$p.id -eq $w) { [void]$named.Add($p) }
+                foreach ($p in $all) {
+                    if ([string]$p.id -eq $w) { [void]$primary.Add($p) }
                 }
             }
-            if ($named.Count -gt 0) { return $named }
+            if ($primary.Count -gt 0) { $hasNamed = $true }
         }
     }
-    # Se o alias for o id de um provedor, comeca nele e gira a cadeia inteira.
-    $ids = @($cfg.chain | ForEach-Object { $_.id })
-    $start = 0
-    if ($alias -and ($ids -contains $alias)) { $start = [array]::IndexOf($ids, $alias) }
+    if (-not $hasNamed) {
+        # Se o alias for o id de um provedor, comeca nele e gira a cadeia inteira.
+        $ids = @($all | ForEach-Object { $_.id })
+        $start = 0
+        if ($alias -and ($ids -contains $alias)) { $start = [array]::IndexOf($ids, $alias) }
+        for ($i = 0; $i -lt $ids.Count; $i++) {
+            [void]$primary.Add($all[($start + $i) % $ids.Count])
+        }
+    }
+
+    # Modo normal (orquestrador desligado): mantem a ordem classica, sem
+    # completar cadeias nomeadas com o resto da cadeia.
+    if (-not (Test-OrchestratorEnabled $cfg)) { return $primary }
+
+    # Modo orquestrador: prioriza especialistas na capacidade pedida e, se eles
+    # falharem/esgotarem, completa com outro provedor que tambem sirva.
+    $caps = Get-RequestCapabilities $body
     $order = New-Object System.Collections.ArrayList
-    for ($i = 0; $i -lt $ids.Count; $i++) {
-        [void]$order.Add($cfg.chain[($start + $i) % $ids.Count])
+    $seen = @{}
+    if ($caps.images) {
+        foreach ($p in $primary) {
+            if ($p.supports_images -eq $true -and -not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+        }
+        foreach ($p in $all) {
+            if ($p.supports_images -eq $true -and -not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+        }
+        return $order
+    }
+    if ($caps.tools) {
+        foreach ($p in $primary) {
+            if ($p.supports_tools -eq $true -and -not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+        }
+        foreach ($p in $all) {
+            if ($p.supports_tools -eq $true -and -not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+        }
+        foreach ($p in $primary) {
+            if (-not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+        }
+        foreach ($p in $all) {
+            if (-not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+        }
+        return $order
+    }
+    foreach ($p in $primary) {
+        if (-not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+    }
+    foreach ($p in $all) {
+        if (-not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
     }
     return $order
 }

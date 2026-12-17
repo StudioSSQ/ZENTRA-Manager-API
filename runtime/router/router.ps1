@@ -222,12 +222,14 @@ while ($listener.IsListening) {
         if ($method -eq 'GET' -and ($path -eq '/v1/models' -or $path -eq '/models')) {
             $ids = @('auto') + @($cfg.chain | ForEach-Object { $_.id })
             $data = foreach ($id in $ids) { @{ id = $id; object = 'model'; owned_by = 'zentra-router' } }
+            Write-RouterLog $logPath ("MODELOS rota={0} itens={1}" -f $path, $ids.Count)
             Write-JsonToContext $ctx 200 @{ object = 'list'; data = @($data) }
             continue
         }
 
         if ($method -eq 'POST' -and ($path -eq '/v1/chat/completions' -or $path -eq '/chat/completions')) {
             Complete-Finished
+            Write-RouterLog $logPath ("CHAT recebido rota={0} workers={1}/{2}" -f $path, $running.Count, $MaxWorkers)
             $ps = [powershell]::Create()
             $ps.RunspacePool = $pool
             [void]$ps.AddScript($workerScript).AddArgument($ctx).AddArgument($ConfigPath).AddArgument($statePath).AddArgument($logPath).AddArgument($Port).AddArgument($commonPath).AddArgument([bool]$EnableLogging)
@@ -236,6 +238,7 @@ while ($listener.IsListening) {
             continue
         }
 
+        Write-RouterLog $logPath ("NAO_ENCONTRADA rota={0} {1}" -f $method, $path)
         Write-JsonToContext $ctx 404 @{ error = @{ message = "Rota nao encontrada: $method $path" } }
     } catch {
         Write-RouterLog $logPath "ERRO no atendimento: $($_.Exception.Message)"
