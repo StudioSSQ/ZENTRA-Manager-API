@@ -1,14 +1,14 @@
 # ZENTRA Manager API
 
-**Português (Brasil)**: Gerenciador local de provedores de IA compatíveis com OpenAI. Mantém uma cadeia ordenada de provedores com fallback automático e expõe um único endereço local (`http://127.0.0.1:8765/v1`) para qualquer aplicativo de conversa que aceite base URL + chave.
+Português (Brasil): Gerenciador local de provedores de IA compatíveis com OpenAI. Mantém uma cadeia ordenada de provedores com fallback automático e expõe um único endereço local (`http://127.0.0.1:8765/v1`) para qualquer aplicativo de conversa que aceite base URL + chave.
 
-**English**: Local AI provider router for OpenAI-compatible chat clients. Keeps an ordered chain of providers with automatic fallback and exposes a single local address (`http://127.0.0.1:8765/v1`) for any chat app that accepts base URL + key. The "API" name is used when the subject is this local endpoint - the program itself is ZENTRA Manager.
+English: Local AI provider router for OpenAI-compatible chat clients. Keeps an ordered chain of providers with automatic fallback and exposes a single local address (`http://127.0.0.1:8765/v1`) for any chat app that accepts base URL + key. The "API" name is used when the subject is this local endpoint - the program itself is ZENTRA API.
 
 ---
 
 ## Português (Brasil)
 
-![ZENTRA Manager API - Tela principal com cadeia de provedores e status](docs/screenshots/main.png)
+![Tela principal](docs/screenshots/main.png)
 
 ### Badges
 
@@ -94,14 +94,6 @@ O roteador exige `Authorization: Bearer <token>` em todas as rotas (inclusive `/
 
 O token fica em `%LOCALAPPDATA%\ZENTRA Manager API\data\state\router-token.txt`. O app agora exibe e copia esse token na aba **API / Integração**; não é preciso abrir terminal nem editar arquivos.
 
-### Screenshots
-
-- **Tela principal** — cadeia de provedores com status e capacidades
-- **API / Integração** — endereço local, chave de API, apps conectados (OpenCode / Goose), limites de contexto
-- **Limites de contexto** — contexto/saída por modelo, aplicar a todos de uma vez
-- **Cadeias por especialidade** — rotas nomeadas (código, música, redação…) + modo orquestrador
-- **Diagnóstico e Reparo** — diagnóstico de 8 etapas e reparo com um clique
-
 ### Privacidade
 
 - Nenhuma telemetria, nenhum envio automático.
@@ -110,6 +102,4 @@ O token fica em `%LOCALAPPDATA%\ZENTRA Manager API\data\state\router-token.txt`.
 
 ### Licença
 
-GNU GPLv3 — veja `LICENSE`. Créditos: **Studio SSQ**. Termo adicional da seção 7: manter os créditos, indicar modificações e obter autorização para uso comercial.
-
-Termos completos em `src\terms\terms.pt.txt` e `src\terms\terms.en.txt`.
+GNU GPLv3 — veja `LICENSE`. Créditos: **Studio SSQ**.
