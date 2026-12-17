@@ -13,17 +13,14 @@ namespace ZentraManager
         public string ChaveNova = "";
 
         private readonly string originalKeySource;
+        private readonly string originalKeyValue = "";
+        private readonly Provider existingProvider;
         private readonly ComboBox cboPreset = new ThemedComboBox();
         private readonly Label lblPresetInfo = new Label();
         private readonly TextBox txtId = Ui.TextBox(false);
         private readonly TextBox txtModel = Ui.TextBox(false);
         private readonly TextBox txtUrl = Ui.TextBox(false);
         private readonly TextBox txtKey = Ui.TextBox(true);
-        private readonly CheckBox chkImages = new ThemedCheckBox();
-        private readonly CheckBox chkAudio = new ThemedCheckBox();
-        private readonly CheckBox chkVideo = new ThemedCheckBox();
-        private readonly CheckBox chkPdf = new ThemedCheckBox();
-        private readonly CheckBox chkTools = new ThemedCheckBox();
         private readonly Label lblKeyInfo = new Label();
         private readonly Label lblTest = new Label();
         private readonly Button btnModels = Ui.Button(I18n.T("browse_models"), false, 150);
@@ -33,14 +30,15 @@ namespace ZentraManager
 
         public ProviderForm(Provider existing)
         {
+            existingProvider = existing;
             originalKeySource = existing == null ? "" : existing.KeySource;
             Text = I18n.T(existing == null ? "add_provider" : "edit_provider");
             Ui.SetIcon(this); StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
-            ClientSize = new Size(680, 600); Font = new Font("Segoe UI", 9F); BackColor = Ui.Background; Padding = new Padding(14);
+            ClientSize = new Size(680, 555); Font = new Font("Segoe UI", 9F); BackColor = Ui.Background; Padding = new Padding(14);
 
             TableLayoutPanel table = new TableLayoutPanel();
-            table.Dock = DockStyle.Top; table.AutoSize = true; table.ColumnCount = 2; table.RowCount = 8;
+            table.Dock = DockStyle.Top; table.AutoSize = true; table.ColumnCount = 2; table.RowCount = 7;
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 116));
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Controls.Add(table);
@@ -61,16 +59,8 @@ namespace ZentraManager
             tips.SetToolTip(btnModels, I18n.T("tip_browse_models"));
             txtUrl.Name = "txtUrl"; AddRow(table, 4, I18n.T("api_url"), txtUrl, I18n.T("tip_url"));
             txtKey.Name = "txtKey"; AddRow(table, 5, I18n.T("api_key"), txtKey, I18n.T("tip_key"));
-            FlowLayoutPanel caps = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0, 2, 0, 0) };
-            chkImages.Name = "chkSupportsImages"; chkImages.Text = I18n.T("provider_images"); chkImages.AutoSize = true; chkImages.Margin = new Padding(0, 2, 14, 2);
-            chkAudio.Name = "chkSupportsAudio"; chkAudio.Text = I18n.T("provider_audio"); chkAudio.AutoSize = true; chkAudio.Margin = new Padding(0, 2, 14, 2);
-            chkVideo.Name = "chkSupportsVideo"; chkVideo.Text = I18n.T("provider_video"); chkVideo.AutoSize = true; chkVideo.Margin = new Padding(0, 2, 14, 2);
-            chkPdf.Name = "chkSupportsPdf"; chkPdf.Text = I18n.T("provider_pdf"); chkPdf.AutoSize = true; chkPdf.Margin = new Padding(0, 2, 14, 2);
-            chkTools.Name = "chkSupportsTools"; chkTools.Text = I18n.T("provider_tools"); chkTools.AutoSize = true; chkTools.Margin = new Padding(0, 2, 14, 2);
-            caps.Controls.Add(chkImages); caps.Controls.Add(chkAudio); caps.Controls.Add(chkVideo); caps.Controls.Add(chkPdf); caps.Controls.Add(chkTools);
-            AddRow(table, 6, I18n.T("provider_capabilities"), caps, I18n.T("tip_provider_capabilities"));
             lblKeyInfo.AutoSize = true; lblKeyInfo.MaximumSize = new Size(510, 0); lblKeyInfo.ForeColor = Ui.Muted;
-            table.Controls.Add(new Label(), 0, 7); table.Controls.Add(lblKeyInfo, 1, 7);
+            table.Controls.Add(new Label(), 0, 6); table.Controls.Add(lblKeyInfo, 1, 6);
 
             Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 100 };
             Controls.Add(footer);
@@ -97,9 +87,8 @@ namespace ZentraManager
             {
                 loading = true;
                 txtId.Text = existing.Id; txtModel.Text = existing.Model; txtUrl.Text = existing.BaseUrl;
-                chkImages.Checked = existing.SupportsImages; chkAudio.Checked = existing.SupportsAudio;
-                chkVideo.Checked = existing.SupportsVideo; chkPdf.Checked = existing.SupportsPdf;
-                chkTools.Checked = existing.SupportsTools;
+                originalKeyValue = ApiProbe.LerChave(existing.KeySource);
+                txtKey.Text = originalKeyValue;
                 UpdateExistingKeyInfo(existing);
                 loading = false;
             }
@@ -162,9 +151,6 @@ namespace ZentraManager
             Preset p = cboPreset.SelectedItem as Preset;
             if (p == null || string.IsNullOrEmpty(p.Id)) { lblPresetInfo.Text = ""; return; }
             txtId.Text = p.Id; txtModel.Text = p.Model; txtUrl.Text = p.Url; lblPresetInfo.Text = p.Description; lblTest.Text = "";
-            bool gemini = p.Id == "gemini";
-            chkImages.Checked = gemini; chkAudio.Checked = gemini; chkVideo.Checked = gemini; chkPdf.Checked = gemini;
-            chkTools.Checked = p.Id != "" && !p.NoKey;
             if (p.KiloLogin) lblKeyInfo.Text = I18n.T("key_kilo_login");
             else if (p.NoKey) lblKeyInfo.Text = I18n.T("key_not_needed");
             else lblKeyInfo.Text = I18n.T("key_paste_env", ApiProbe.EnvNamePara(p.Id));
@@ -173,20 +159,28 @@ namespace ZentraManager
         private Provider BuildProvider()
         {
             Provider p = new Provider { Id = txtId.Text.Trim(), Model = txtModel.Text.Trim(), BaseUrl = txtUrl.Text.Trim() };
-            p.SupportsImages = chkImages.Checked; p.SupportsAudio = chkAudio.Checked;
-            p.SupportsVideo = chkVideo.Checked; p.SupportsPdf = chkPdf.Checked;
-            p.SupportsTools = chkTools.Checked;
             Preset preset = cboPreset.SelectedItem as Preset;
             string typed = txtKey.Text.Trim();
             ChaveNova = "";
             if (preset != null && preset.Id == p.Id && preset.KiloLogin || p.Id == "kilo") p.KeySource = "kilo";
             else if (preset != null && preset.Id == p.Id && preset.NoKey || p.Id == "pollinations" || p.Id == "local") p.KeySource = "";
-            else if (!string.IsNullOrEmpty(typed))
+            else if (typed.Length > 0 && !string.Equals(typed, originalKeyValue, StringComparison.Ordinal))
             {
                 p.KeySource = "env:" + ApiProbe.EnvNamePara(p.Id); ChaveNova = typed;
             }
             else if (!string.IsNullOrEmpty(originalKeySource)) p.KeySource = originalKeySource;
+            else if (typed.Length > 0)
+            {
+                p.KeySource = "env:" + ApiProbe.EnvNamePara(p.Id); ChaveNova = typed;
+            }
             else p.KeySource = "env:" + ApiProbe.EnvNamePara(p.Id);
+            ModelCapabilities legacy = null;
+            if (existingProvider != null
+                && string.Equals(existingProvider.Id, p.Id, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(existingProvider.Model, p.Model, StringComparison.OrdinalIgnoreCase))
+                legacy = CapabilitiesStore.FromProvider(existingProvider);
+            ModelCapabilities caps = CapabilitiesStore.Effective(CapabilitiesStore.Load(), p.Model, p.Id, legacy);
+            CapabilitiesStore.ApplyToProvider(caps, p);
             return p;
         }
 
@@ -250,11 +244,6 @@ namespace ZentraManager
                             if (picker.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(picker.Escolhido))
                             {
                                 txtModel.Text = picker.Escolhido;
-                                chkImages.Checked = picker.EscolhidoImages;
-                                chkAudio.Checked = picker.EscolhidoAudio;
-                                chkVideo.Checked = picker.EscolhidoVideo;
-                                chkPdf.Checked = picker.EscolhidoPdf;
-                                chkTools.Checked = picker.EscolhidoTools;
                                 lblTest.ForeColor = Ui.Success;
                                 lblTest.Text = I18n.T("model_chosen_caps", picker.Escolhido, picker.EscolhidoCapText);
                             }

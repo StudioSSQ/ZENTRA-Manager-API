@@ -117,7 +117,7 @@ namespace ZentraManager
             Add("tip_model", "Nome exato do modelo. Use Buscar modelos para escolher da lista real, sem adivinhar.", "Exact model name. Use Browse models to choose from the real list without guessing.");
             Add("tip_browse_models", "Baixa o catálogo do provedor usando sua credencial e abre uma lista pesquisável.", "Downloads the provider catalog using your credential and opens a searchable list.");
             Add("tip_url", "Endereço compatível com OpenAI, normalmente terminado em /chat/completions. Variáveis de ambiente são permitidas.", "OpenAI-compatible address, usually ending in /chat/completions. Environment variables are supported.");
-            Add("tip_key", "Credencial da sua conta. Fica na variável de ambiente do usuário, nunca no JSON nem nos logs. Ao editar, deixe vazia para manter a atual.", "Your account credential. It is stored in a user environment variable, never in JSON or logs. When editing, leave blank to keep the current one.");
+            Add("tip_key", "Credencial da sua conta. Fica na variável de ambiente do usuário, nunca no JSON nem nos logs. Ao editar, a chave atual aparece mascarada; altere o campo somente para trocar por uma nova.", "Your account credential. It is stored in a user environment variable, never in JSON or logs. When editing, the current key appears masked; change the field only to replace it with a new one.");
             Add("tip_provider_save", "Confirma este formulário. Depois use Salvar na janela principal.", "Confirms this form. Then use Save in the main window.");
             Add("key_saved_env", "Chave disponível em {0}. Ao salvar sem alterá-la, ela não será regravada.", "Key available in {0}. Saving without changing it will not rewrite it.");
             Add("key_kilo_login", "Usa o login do Kilo já existente no PC; não precisa colar chave.", "Uses the existing Kilo login on this PC; no key paste is needed.");
@@ -363,7 +363,7 @@ namespace ZentraManager
             Add("cap_text", "Texto", "Text");
             Add("cap_image", "Imagem", "Image");
             Add("cap_tools", "Ferramentas", "Tools");
-            Add("tip_capabilities_plain", "Este provedor responde só texto. Para aceitar imagens, marque 'Aceita imagens' ao editar o provedor e sincronize o OpenCode.", "This provider answers text only. To accept images, check 'Accepts images' when editing the provider and sync OpenCode.");
+            Add("tip_capabilities_plain", "Este provedor responde só texto. Para aceitar imagens ou outras entradas, ajuste as capacidades em Configurações → API / Integração e sincronize o OpenCode.", "This provider answers text only. To accept images or other inputs, adjust capabilities in Settings → API / Integration and sync OpenCode.");
             Add("tip_capabilities_vision", "Este provedor aceita imagens. O roteador só o escolhe quando a mensagem contém imagem.", "This provider accepts images. The router only picks it when the message contains an image.");
             Add("provider_capabilities", "Capacidades", "Capabilities");
             Add("provider_images", "Aceita imagens", "Accepts images");
@@ -389,7 +389,7 @@ namespace ZentraManager
             Add("provider_audio", "Aceita áudio", "Accepts audio");
             Add("provider_video", "Aceita vídeo", "Accepts video");
             Add("provider_pdf", "Aceita PDF", "Accepts PDF");
-            Add("tip_capabilities_multi", "Este provedor aceita entradas além de texto (imagem, áudio, vídeo ou PDF). Para imagem, o roteador só o escolhe quando a mensagem contém imagem.", "This provider accepts non-text input (image, audio, video or PDF). For images, the router only picks it when the message contains an image.");
+            Add("tip_capabilities_multi", "Este provedor aceita entradas além de texto (imagem, áudio, vídeo ou PDF). Ajuste em Configurações → API / Integração; para imagem, o roteador só o escolhe quando a mensagem contém imagem.", "This provider accepts non-text input (image, audio, video or PDF). Adjust in Settings → API / Integration; for images, the router only picks it when the message contains an image.");
             Add("model_col_images", "Imagem", "Image");
             Add("model_col_name", "Nome", "Name");
             Add("model_col_audio", "Áudio", "Audio");
@@ -470,6 +470,17 @@ namespace ZentraManager
             Add("tip_chain_save", "Grava a cadeia em providers.json.", "Saves the chain to providers.json.");
             Add("tip_chain_remove", "Remove a cadeia selecionada de providers.json.", "Removes the selected chain from providers.json.");
             Add("tip_orchestrator", "Liga o roteamento por especialidade/capacidade com troca para especialista e fallback.", "Enables routing by specialty/capability with specialist switching and fallback.");
+            Add("integration_caps_title", "Capacidades por modelo (imagem, áudio, vídeo, PDF, ferramentas)", "Capabilities per model (image, audio, video, PDF, tools)");
+            Add("integration_caps_save", "Salvar capacidades", "Save capabilities");
+            Add("integration_caps_saved", "Capacidades salvas.", "Capabilities saved.");
+            Add("integration_caps_help", "Marque o que cada modelo aceita. O ZENTRA usa isso no roteador e no opencode.json; quando ainda não há marcação salva, as capacidades são estimadas pelo nome do modelo.", "Check what each model accepts. ZENTRA uses this in the router and in opencode.json; when nothing is saved yet, capabilities are estimated from the model name.");
+            Add("tip_caps_grid", "Marque as capacidades de cada modelo. As colunas de provedor e modelo são somente leitura.", "Check each model's capabilities. Provider and model columns are read-only.");
+            Add("tip_caps_save", "Grava capabilities.json, atualiza providers.json e sincroniza o opencode.json quando ele existir.", "Saves capabilities.json, updates providers.json and syncs opencode.json when present.");
+            Add("integration_limits_apply_all", "Aplicar padrão (200.000 / 32.768) em todos", "Apply default (200,000 / 32,768) to all");
+            Add("tip_limits_apply_all", "Preenche todas as linhas com o padrão do ZENTRA: contexto 200.000 e saída 32.768 tokens.", "Fills every row with the ZENTRA default: 200,000 context and 32,768 output tokens.");
+            Add("expand_area", "Expandir", "Expand");
+            Add("collapse_area", "Recolher", "Collapse");
+            Add("tip_expand_area", "Aumenta ou reduz a altura desta área para ver mais linhas.", "Expands or shrinks this area to show more rows.");
         }
 
         private static void Add(string key, string pt, string en)

@@ -128,10 +128,29 @@ try {
     $t4 = Get-HttpCode $r4
     Check "multimodal_filters_to_vision_provider" ($r4.Status -eq 503 -and $t4 -match '^gemini:' -and $t4 -notmatch 'groq' -and $t4 -notmatch 'kilo') ("status=" + $r4.Status + " tentativas=" + $t4)
 
-    # 5) cadeia nomeada sem nenhum provedor com imagem -> 400 multimodal_no_provider.
+    # 5) cadeia nomeada sem provedor de imagem, mas cadeia principal com visao:
+    #    mesmo com o orquestrador desligado, escolhe o provedor compativel.
     $imgCode = '{"model":"code","messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}}]}]}'
     $r5 = Send-Chat $imgCode
-    Check "multimodal_chain_without_vision_400" ($r5.Status -eq 400 -and $r5.Body -match 'multimodal_no_provider') ("status=" + $r5.Status + " body=" + $r5.Body.Substring(0, [Math]::Min(160, $r5.Body.Length)))
+    $t5 = Get-HttpCode $r5
+    Check "multimodal_chain_falls_back_to_compatible_even_orchestrator_off" ($r5.Status -eq 503 -and $t5 -match '^gemini:' -and $t5 -notmatch 'groq' -and $t5 -notmatch 'kilo') ("status=" + $r5.Status + " tentativas=" + $t5)
+
+    # 5b) nenhum provedor da cadeia inteira aceita imagem -> 400 multimodal_no_provider.
+    $savedImages = @{}
+    foreach ($p in $cfg.chain) { $savedImages[$p.id] = $p.supports_images; $p.supports_images = $false }
+    [System.IO.File]::WriteAllText($config, ($cfg | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
+    $r5b = Send-Chat $imgBody
+    Check "multimodal_without_any_vision_provider_400" ($r5b.Status -eq 400 -and $r5b.Body -match 'multimodal_no_provider') ("status=" + $r5b.Status + " body=" + $r5b.Body.Substring(0, [Math]::Min(160, $r5b.Body.Length)))
+    foreach ($p in $cfg.chain) { $p.supports_images = $savedImages[$p.id] }
+    [System.IO.File]::WriteAllText($config, ($cfg | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
+
+    # 5c) capabilities.json por modelo prevalece sobre supports_* do provedor.
+    $capFile = Join-Path $dataDir 'data\capabilities.json'
+    [System.IO.File]::WriteAllText($capFile, '{"models":{"m-groq":{"images":true,"audio":false,"video":false,"pdf":false,"tools":false}}}', (New-Object System.Text.UTF8Encoding($false)))
+    $r5c = Send-Chat $imgBody
+    $t5c = Get-HttpCode $r5c
+    Check "capabilities_store_overrides_provider_flags" ($r5c.Status -eq 503 -and $t5c -match '^groq:' -and $t5c -match 'gemini:') ("status=" + $r5c.Status + " tentativas=" + $t5c)
+    Remove-Item $capFile -Force -ErrorAction SilentlyContinue
 
     # 6) o log registra o alias usado, sem vazar o token.
     $logText = if (Test-Path $log) { [System.IO.File]::ReadAllText($log) } else { '' }
@@ -148,11 +167,27 @@ try {
     $logText2 = if (Test-Path $log) { [System.IO.File]::ReadAllText($log) } else { '' }
     Check "log_records_models_and_chat" ($logText2 -match 'MODELOS rota=/v1/models' -and $logText2 -match 'CHAT recebido' -and $logText2 -match 'REQ alias=code') "log nao registrou /v1/models ou o recebimento do chat"
 
+    # 7b) Audio, video e PDF tambem filtram provedor compativel (orquestrador desligado).
+    foreach ($p in $cfg.chain) { if ($p.id -eq 'gemini') { $p.supports_audio = $true; $p.supports_video = $true; $p.supports_pdf = $true } }
+    [System.IO.File]::WriteAllText($config, ($cfg | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
+    $audioBody = '{"model":"code","messages":[{"role":"user","content":[{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}]}]}'
+    $videoBody = '{"model":"code","messages":[{"role":"user","content":[{"type":"video_url","video_url":{"url":"data:video/mp4;base64,AAAA"}}]}]}'
+    $pdfBody = '{"model":"code","messages":[{"role":"user","content":[{"type":"file","file":{"filename":"a.pdf","file_data":"data:application/pdf;base64,AAAA"}}]}]}'
+    $rAudio = Send-Chat $audioBody; $tAudio = Get-HttpCode $rAudio
+    $rVideo = Send-Chat $videoBody; $tVideo = Get-HttpCode $rVideo
+    $rPdf = Send-Chat $pdfBody; $tPdf = Get-HttpCode $rPdf
+    Check "modality_audio_filters_compatible" ($rAudio.Status -eq 503 -and $tAudio -match '^gemini:' -and $tAudio -notmatch 'groq' -and $tAudio -notmatch 'kilo') ("status=" + $rAudio.Status + " tentativas=" + $tAudio)
+    Check "modality_video_filters_compatible" ($rVideo.Status -eq 503 -and $tVideo -match '^gemini:' -and $tVideo -notmatch 'groq' -and $tVideo -notmatch 'kilo') ("status=" + $rVideo.Status + " tentativas=" + $tVideo)
+    Check "modality_pdf_filters_compatible" ($rPdf.Status -eq 503 -and $tPdf -match '^gemini:' -and $tPdf -notmatch 'groq' -and $tPdf -notmatch 'kilo') ("status=" + $rPdf.Status + " tentativas=" + $tPdf)
+
     # 8) Modo orquestrador ligado: cadeia nomeada que esgota cai para outro
     #    provedor que sirva (texto), imagem troca para especialista com visao e
     #    ferramentas priorizam provedor com supports_tools.
     $cfg.orchestrator_enabled = $true
-    foreach ($p in $cfg.chain) { if ($p.id -eq 'kilo') { $p.supports_tools = $true } }
+    foreach ($p in $cfg.chain) {
+        $p.supports_audio = $false; $p.supports_video = $false; $p.supports_pdf = $false
+        if ($p.id -eq 'kilo') { $p.supports_tools = $true }
+    }
     [System.IO.File]::WriteAllText($config, ($cfg | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
 
     $r7 = Send-Chat '{"model":"code","messages":[{"role":"user","content":"oi"}]}'

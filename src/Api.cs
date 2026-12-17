@@ -491,6 +491,16 @@ namespace ZentraManager
             item.SupportsTools = ContainsAny(s, ToolTokens);
         }
 
+        // Deteccao automatica sem rede usada pelas capacidades por modelo do aplicativo
+        // e como fallback do roteador quando capabilities.json ainda nao tem o modelo.
+        public static ModelItem DetectCapabilities(string modelId)
+        {
+            ModelItem item = new ModelItem(modelId ?? "", "");
+            ApplyHeuristics(item);
+            item.Estimated = true;
+            return item;
+        }
+
         private static void ReadCapabilities(Dictionary<string, object> d, ModelItem item)
         {
             bool images = false, audio = false, video = false, pdf = false, tools = false;
