@@ -37,6 +37,9 @@ namespace ZentraManager
         private readonly CheckBox chkTray = new ThemedCheckBox();
         private readonly CheckBox chkStartup = new ThemedCheckBox();
         private readonly CheckBox chkShowTooltips = new ThemedCheckBox();
+        private readonly CheckBox chkExperimentalMode = new ThemedCheckBox();
+        private readonly ComboBox cboChainProfile = new ThemedComboBox();
+        private readonly CheckBox chkCompactMode = new ThemedCheckBox();
         private readonly Label lblUpdate = new Label();
         private readonly Button btnCheck = Ui.Button(I18n.T("check_now"), false, 150);
         private readonly DataGridView gridUpdateScope = new DataGridView();
@@ -80,6 +83,7 @@ namespace ZentraManager
             TabControl tabs = new ThemedTabControl { Dock = DockStyle.Fill, Padding = new Point(15, 5), ItemSize = new Size(120, 30), SizeMode = TabSizeMode.Fixed, Name = "tabsSettings" }; root.Controls.Add(tabs, 0, 0);
             tabs.TabPages.Add(GeneralTab()); tabs.TabPages.Add(AppearanceTab()); tabs.TabPages.Add(DiagnosticsTab()); tabs.TabPages.Add(UpdatesTab());
             TabPage apiPage = ApiTab(); tabs.TabPages.Add(apiPage);
+            TabPage expPage = ExperimentTab(); tabs.TabPages.Add(expPage);
             tabs.SelectedIndexChanged += delegate { if (ReferenceEquals(tabs.SelectedTab, apiPage)) RefreshToken(); };
 
             FlowLayoutPanel buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
@@ -1330,6 +1334,9 @@ namespace ZentraManager
                 AppSettings.Current.KeepInTray = chkTray.Checked;
                 AppSettings.Current.StartWithWindows = chkStartup.Checked;
                 AppSettings.Current.ShowTooltips = chkShowTooltips.Checked;
+                AppSettings.Current.ExperimentalMode = chkExperimentalMode.Checked;
+                AppSettings.Current.ChainProfile = (AppSettings.ChainProfileType)cboChainProfile.SelectedIndex;
+                AppSettings.Current.CompactMode = chkCompactMode.Checked;
                 AppSettings.Current.Theme = newTheme;
                 AppSettings.Current.ThemeCustomBackground = Ui.ToHex(customBg);
                 AppSettings.Current.ThemeCustomText = Ui.ToHex(customText);
@@ -1414,6 +1421,53 @@ namespace ZentraManager
                 catch { }
             });
             thread.IsBackground = true; thread.Start();
+        }
+
+        private TabPage ExperimentTab()
+        {
+            TabPage page = new TabPage(I18n.T("experiment_title")); page.Name = "tabSettingsExperiment";
+            page.BackColor = Ui.Background; page.Padding = new Padding(18); page.AutoScroll = true;
+            TableLayoutPanel table = BaseTable(page);
+            table.ColumnCount = 2; table.ColumnStyles.Clear();
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+            chkExperimentalMode.Name = "chkExperimentalMode";
+            chkExperimentalMode.Text = I18n.T("experimental_mode");
+            chkExperimentalMode.AutoSize = true;
+            chkExperimentalMode.Checked = AppSettings.Current.ExperimentalMode;
+            table.Controls.Add(chkExperimentalMode, 0, 0); table.SetColumnSpan(chkExperimentalMode, 2);
+            tips.SetToolTip(chkExperimentalMode, I18n.T("tip_experimental_mode"));
+
+            Label profileTitle = new Label { Text = I18n.T("chain_profile_title"), AutoSize = true, ForeColor = Ui.Ink, Margin = new Padding(0, 12, 0, 2) };
+            table.Controls.Add(profileTitle, 0, 1); table.SetColumnSpan(profileTitle, 2);
+            Label profileHelp = new Label { Text = I18n.T("chain_profile_help"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted };
+            table.Controls.Add(profileHelp, 0, 2); table.SetColumnSpan(profileHelp, 2);
+
+            cboChainProfile.Name = "cboChainProfile"; cboChainProfile.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboChainProfile.Items.Add(I18n.T("chain_profile_fast"));   // r�pido
+            cboChainProfile.Items.Add(I18n.T("chain_profile_quality"));// qualidade
+            cboChainProfile.Items.Add(I18n.T("chain_profile_economy"));// econ�mico
+            cboChainProfile.SelectedIndex = (int)AppSettings.Current.ChainProfile;
+            table.Controls.Add(cboChainProfile, 0, 3); table.SetColumnSpan(cboChainProfile, 2);
+            tips.SetToolTip(cboChainProfile, I18n.T("tip_chain_profile"));
+
+            Label compactTitle = new Label { Text = I18n.T("compact_mode_title"), AutoSize = true, ForeColor = Ui.Ink, Margin = new Padding(0, 12, 0, 2) };
+            table.Controls.Add(compactTitle, 0, 4); table.SetColumnSpan(compactTitle, 2);
+            Label compactHelp = new Label { Text = I18n.T("compact_mode_help"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted };
+            table.Controls.Add(compactHelp, 0, 5); table.SetColumnSpan(compactHelp, 2);
+
+            chkCompactMode.Name = "chkCompactMode";
+            chkCompactMode.Text = I18n.T("compact_mode");
+            chkCompactMode.AutoSize = true;
+            chkCompactMode.Checked = AppSettings.Current.CompactMode;
+            table.Controls.Add(chkCompactMode, 0, 6); table.SetColumnSpan(chkCompactMode, 2);
+            tips.SetToolTip(chkCompactMode, I18n.T("tip_compact_mode"));
+
+            Label warning = new Label { Text = I18n.T("experiment_warning"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Warning, Margin = new Padding(0, 14, 0, 4) };
+            table.Controls.Add(warning, 0, 7); table.SetColumnSpan(warning, 2);
+
+            return page;
         }
     }
 

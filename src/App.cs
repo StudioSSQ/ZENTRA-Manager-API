@@ -133,6 +133,13 @@ namespace ZentraManager
         public string ThemeCustomAccent = "#2563EB";
         public bool ShowTooltips = true; // dicas ao passar o mouse, ativado de fabrica
 
+        // Experimentos (off por padrao; so aparecem na aba Experimento nas Configuracoes)
+        public bool ExperimentalMode = false; // liga/desliga todos os experimentos
+        public ChainProfileType ChainProfile = ChainProfileType.Quality; // perfil da cadeia
+        public bool CompactMode = false; // grade compacta na tela principal
+
+        public enum ChainProfileType { Fast = 0, Quality = 1, Economy = 2 }
+
         public static AppSettings Load()
         {
             AppSettings s = new AppSettings();
@@ -171,6 +178,9 @@ namespace ZentraManager
                         if (d.ContainsKey("theme_custom_text") && !string.IsNullOrWhiteSpace(Convert.ToString(d["theme_custom_text"]))) s.ThemeCustomText = Convert.ToString(d["theme_custom_text"]);
                         if (d.ContainsKey("theme_custom_accent") && !string.IsNullOrWhiteSpace(Convert.ToString(d["theme_custom_accent"]))) s.ThemeCustomAccent = Convert.ToString(d["theme_custom_accent"]);
                         if (d.ContainsKey("show_tooltips")) s.ShowTooltips = Bool(d["show_tooltips"]);
+                        if (d.ContainsKey("experimental_mode")) s.ExperimentalMode = Bool(d["experimental_mode"]);
+                        if (d.ContainsKey("chain_profile")) s.ChainProfile = (ChainProfileType)Convert.ToInt32(d["chain_profile"]);
+                        if (d.ContainsKey("compact_mode")) s.CompactMode = Bool(d["compact_mode"]);
                     }
                 }
             }
@@ -214,6 +224,9 @@ namespace ZentraManager
             d["theme_custom_text"] = string.IsNullOrWhiteSpace(ThemeCustomText) ? "#E6E6E6" : ThemeCustomText;
             d["theme_custom_accent"] = string.IsNullOrWhiteSpace(ThemeCustomAccent) ? "#2563EB" : ThemeCustomAccent;
             d["show_tooltips"] = ShowTooltips;
+            d["experimental_mode"] = ExperimentalMode;
+            d["chain_profile"] = (int)ChainProfile;
+            d["compact_mode"] = CompactMode;
             string json = new JavaScriptSerializer().Serialize(d);
             AtomicWrite(AppPaths.SettingsFile, json);
         }

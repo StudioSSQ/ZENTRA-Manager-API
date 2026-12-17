@@ -494,6 +494,22 @@ namespace ZentraManager
             Add("expand_area", "Expandir", "Expand");
             Add("collapse_area", "Recolher", "Collapse");
             Add("tip_expand_area", "Aumenta ou reduz a altura desta área para ver mais linhas.", "Expands or shrinks this area to show more rows.");
+
+            // ------------------- Experimento -------------------
+            Add("experiment_title", "Experimento", "Experiment");
+            Add("experimental_mode", "Modo experimento (todas as opções abaixo)", "Experiment mode (all options below)");
+            Add("tip_experimental_mode", "Ativa recursos experimentais que ainda estão sendo testados. Pode mudar a qualquer momento.", "Enables experimental features still under testing. Can be changed at any time.");
+            Add("chain_profile_title", "Perfil da cadeia", "Chain profile");
+            Add("chain_profile_help", "Escolhe como o roteador prioriza os provedores na cadeia. Só vale quando o modo experimento está ligado.", "Chooses how the router prioritizes providers in the chain. Only applies when experiment mode is on.");
+            Add("chain_profile_fast", "Rápido (modelos pequenos primeiro)", "Fast (small models first)");
+            Add("chain_profile_quality", "Qualidade (modelos grandes primeiro)", "Quality (large models first)");
+            Add("chain_profile_economy", "Econômico (free tier primeiro)", "Economy (free tier first)");
+            Add("tip_chain_profile", "Define a ordem de tentativa dos provedores na cadeia.", "Defines the attempt order of providers in the chain.");
+            Add("compact_mode_title", "Modo compacto", "Compact mode");
+            Add("compact_mode_help", "Grade da tela principal só com nome, status e modelo, para caber em tela pequena.", "Main grid only with name, status and model, to fit small screens.");
+            Add("compact_mode", "Ativar modo compacto na tela principal", "Enable compact mode on main screen");
+            Add("tip_compact_mode", "Reduz a quantidade de colunas exibidas na tabela principal.", "Reduces the number of columns shown in the main grid.");
+            Add("experiment_warning", "Atenção: recursos experimentais podem mudar ou ser removidos sem aviso. Use por conta e risco.", "Warning: experimental features may change or be removed without notice. Use at your own risk.");
         }
 
         private static void Add(string key, string pt, string en)
