@@ -35,6 +35,7 @@ namespace ZentraManager
         public MainForm(bool previewOnly)
         {
             cfg = ConfigStore.Carregar(AppPaths.ProvidersFile);
+            CapabilitiesStore.ApplyToConfig(cfg);
             Font = new Font("Segoe UI", 9F);
             BuildInterface();
             if (!previewOnly) SynchronizeConnection(false);
@@ -327,6 +328,7 @@ namespace ZentraManager
                     Diagnostics.RememberSecret(item.Value);
                     Write("credentials", "saved", I18n.T("key_saved", name));
                 }
+                CapabilitiesStore.ApplyToConfig(cfg);
                 cfg.Caminho = AppPaths.ProvidersFile; cfg.Salvar(); pendingKeys.Clear(); dirty = false;
                 Write("configuration", "saved", I18n.T("saved", cfg.Cadeia.Count, cfg.Desativados.Count));
                 Write("configuration", "effective_hint", I18n.T("save_effective"));
@@ -649,6 +651,8 @@ namespace ZentraManager
                 },
                 delegate
                 {
+                    cfg = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                    CapabilitiesStore.ApplyToConfig(cfg);
                     SynchronizeConnection(false);
                     LoadGrid();
                     UpdateConnectionStatus();
@@ -658,6 +662,7 @@ namespace ZentraManager
                 // Recarrega sempre: cadeias/orquestrador podem ter sido salvos na aba API
                 // mesmo quando o usuario fecha a janela pelo Cancelar.
                 cfg = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                CapabilitiesStore.ApplyToConfig(cfg);
                 if (result == DialogResult.OK) BuildInterface();
                 else UpdateConnectionStatus();
             }

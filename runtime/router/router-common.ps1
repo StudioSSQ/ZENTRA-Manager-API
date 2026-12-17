@@ -204,10 +204,22 @@ function Is-Multimodal([string]$body) {
 }
 
 function Get-RequestCapabilities([string]$body) {
-    $caps = @{ images = $false; tools = $false }
+    $caps = @{ images = $false; audio = $false; video = $false; pdf = $false; tools = $false; required = @() }
     if (-not $body) { return $caps }
     $caps.images = [bool](Is-Multimodal $body)
+    if (-not $caps.images) {
+        $caps.images = [regex]::IsMatch($body, '"type"\s*:\s*"image[^"]*"') -or [regex]::IsMatch($body, '"image_url"\s*:')
+    }
+    $caps.audio = [regex]::IsMatch($body, '"type"\s*:\s*"(?:input_audio|audio_url|audio)"') -or [regex]::IsMatch($body, '"(?:input_audio|audio_url)"\s*:')
+    $caps.video = [regex]::IsMatch($body, '"type"\s*:\s*"(?:video_url|video)"') -or [regex]::IsMatch($body, '"video_url"\s*:')
+    $caps.pdf = [regex]::IsMatch($body, '"type"\s*:\s*"(?:file|pdf|document)"') -or [regex]::IsMatch($body, '"(?:file_data|pdf_url)"\s*:')
     $caps.tools = [regex]::IsMatch($body, '"tools"\s*:\s*\[')
+    $req = @()
+    if ($caps.images) { $req += 'images' }
+    if ($caps.audio) { $req += 'audio' }
+    if ($caps.video) { $req += 'video' }
+    if ($caps.pdf) { $req += 'pdf' }
+    $caps.required = $req
     return $caps
 }
 
@@ -218,7 +230,72 @@ function Test-OrchestratorEnabled($cfg) {
     return [bool]$prop.Value
 }
 
-function Get-ChainOrder($cfg, [string]$alias, [string]$body = '') {
+# capabilities.json (por modelo, com o id do provedor como chave alternativa).
+# Se o modelo tem registro salvo, ele prevalece; senao valem os campos
+# supports_* gravados em providers.json.
+function Read-CapabilitiesStore([string]$path) {
+    $store = @{}
+    if (-not $path -or -not (Test-Path $path)) { return $store }
+    for ($i = 0; $i -lt 5; $i++) {
+        try {
+            $j = Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($j -and $j.models) {
+                foreach ($prop in $j.models.PSObject.Properties) {
+                    $m = $prop.Value
+                    $store[[string]$prop.Name] = @{
+                        images = ($m.images -eq $true)
+                        audio  = ($m.audio -eq $true)
+                        video  = ($m.video -eq $true)
+                        pdf    = ($m.pdf -eq $true)
+                        tools  = ($m.tools -eq $true)
+                    }
+                }
+            }
+            return $store
+        } catch {
+            Start-Sleep -Milliseconds 60
+        }
+    }
+    return $store
+}
+
+function Get-ProviderCapabilities($prov, $store) {
+    $caps = @{
+        images = ($prov.supports_images -eq $true)
+        audio  = ($prov.supports_audio -eq $true)
+        video  = ($prov.supports_video -eq $true)
+        pdf    = ($prov.supports_pdf -eq $true)
+        tools  = ($prov.supports_tools -eq $true)
+    }
+    if ($store -and $prov) {
+        $entry = $null
+        if ($prov.model -and $store.ContainsKey([string]$prov.model)) { $entry = $store[[string]$prov.model] }
+        elseif ($prov.id -and $store.ContainsKey([string]$prov.id)) { $entry = $store[[string]$prov.id] }
+        if ($entry) {
+            $caps.images = ($entry.images -eq $true)
+            $caps.audio = ($entry.audio -eq $true)
+            $caps.video = ($entry.video -eq $true)
+            $caps.pdf = ($entry.pdf -eq $true)
+            $caps.tools = ($entry.tools -eq $true)
+        }
+    }
+    return $caps
+}
+
+function Test-ProviderCapability($prov, [string]$name, $store) {
+    $caps = Get-ProviderCapabilities $prov $store
+    if ($caps.ContainsKey($name)) { return [bool]$caps[$name] }
+    return $false
+}
+
+function Test-ProviderCapabilities($prov, $required, $store) {
+    foreach ($cap in @($required)) {
+        if (-not (Test-ProviderCapability $prov ([string]$cap) $store)) { return $false }
+    }
+    return $true
+}
+
+function Get-ChainOrder($cfg, [string]$alias, [string]$body = '', $capStore = $null) {
     $all = @($cfg.chain)
     $primary = New-Object System.Collections.ArrayList
     $hasNamed = $false
@@ -246,44 +323,64 @@ function Get-ChainOrder($cfg, [string]$alias, [string]$body = '') {
         }
     }
 
-    # Modo normal (orquestrador desligado): mantem a ordem classica, sem
-    # completar cadeias nomeadas com o resto da cadeia.
-    if (-not (Test-OrchestratorEnabled $cfg)) { return $primary }
-
-    # Modo orquestrador: prioriza especialistas na capacidade pedida e, se eles
-    # falharem/esgotarem, completa com outro provedor que tambem sirva.
+    $orch = Test-OrchestratorEnabled $cfg
     $caps = Get-RequestCapabilities $body
+    $required = @($caps.required)
     $order = New-Object System.Collections.ArrayList
     $seen = @{}
-    if ($caps.images) {
+
+    # Modalidade obrigatoria (imagem/audio/video/PDF): o provedor precisa aceitar
+    # TODAS as modalidades pedidas. Isso vale com o orquestrador ligado ou
+    # desligado; a ordem da cadeia nomeada tem prioridade e o resto da cadeia
+    # entra como fallback compativel (nunca um provedor incompativel).
+    if ($required.Count -gt 0) {
         foreach ($p in $primary) {
-            if ($p.supports_images -eq $true -and -not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+            if ((Test-ProviderCapabilities $p $required $capStore) -and -not $seen[[string]$p.id]) {
+                [void]$order.Add($p); $seen[[string]$p.id] = $true
+            }
         }
         foreach ($p in $all) {
-            if ($p.supports_images -eq $true -and -not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+            if ((Test-ProviderCapabilities $p $required $capStore) -and -not $seen[[string]$p.id]) {
+                [void]$order.Add($p); $seen[[string]$p.id] = $true
+            }
         }
         return $order
     }
+
+    # Ferramentas: provedores com suporte a ferramentas vem primeiro, de novo
+    # independente do orquestrador; se nenhum declarar suporte, segue a cadeia
+    # normal para nao bloquear o pedido.
     if ($caps.tools) {
         foreach ($p in $primary) {
-            if ($p.supports_tools -eq $true -and -not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+            if ((Test-ProviderCapability $p 'tools' $capStore) -and -not $seen[[string]$p.id]) {
+                [void]$order.Add($p); $seen[[string]$p.id] = $true
+            }
         }
         foreach ($p in $all) {
-            if ($p.supports_tools -eq $true -and -not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+            if ((Test-ProviderCapability $p 'tools' $capStore) -and -not $seen[[string]$p.id]) {
+                [void]$order.Add($p); $seen[[string]$p.id] = $true
+            }
         }
-        foreach ($p in $primary) {
-            if (-not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+        if ($order.Count -gt 0) {
+            foreach ($p in $primary) {
+                if (-not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+            }
+            foreach ($p in $all) {
+                if (-not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+            }
+            return $order
         }
-        foreach ($p in $all) {
-            if (-not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
-        }
-        return $order
     }
+
+    # Texto puro: desligado mantem a ordem classica sem completar cadeia nomeada;
+    # ligado completa com o resto da cadeia como fallback.
     foreach ($p in $primary) {
         if (-not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
     }
-    foreach ($p in $all) {
-        if (-not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+    if ($orch) {
+        foreach ($p in $all) {
+            if (-not $seen[[string]$p.id]) { [void]$order.Add($p); $seen[[string]$p.id] = $true }
+        }
     }
     return $order
 }

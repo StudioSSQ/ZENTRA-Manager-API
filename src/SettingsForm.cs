@@ -22,6 +22,7 @@ namespace ZentraManager
         private readonly Action repairAction;
         private readonly Action providersChangedAction;
         private Action loadLimitsAction;
+        private Action loadCapabilitiesAction;
         private readonly ComboBox cboLanguage = new ThemedComboBox();
         private readonly TextBox txtData = Ui.TextBox(false);
         private readonly CheckBox chkDesktop = new ThemedCheckBox();
@@ -66,7 +67,7 @@ namespace ZentraManager
             clearCooldownsAction = clearCooldowns; stopRouterAction = stopRouter; repairAction = repair;
             providersChangedAction = providersChanged;
             Text = I18n.T("settings"); Ui.SetIcon(this);
-            StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(720, 520); MinimumSize = new Size(620, 460);
+            StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(900, 720); MinimumSize = new Size(760, 560);
             Font = new Font("Segoe UI", 9F); BackColor = Ui.Background; Padding = new Padding(12);
             InitThemeFields();
 
@@ -331,7 +332,7 @@ namespace ZentraManager
             DataGridViewTextBoxColumn colEffect = new DataGridViewTextBoxColumn { Name = "colUpdateEffect", HeaderText = I18n.T("updates_col_effect"), ReadOnly = true, FillWeight = 64 };
             gridUpdateScope.Columns.Add(colItem); gridUpdateScope.Columns.Add(colChange); gridUpdateScope.Columns.Add(colEffect);
 
-            int r0 = gridUpdateScope.Rows.Add(I18n.T("updates_scope_program"), I18n.T("model_yes"), I18n.T("updates_scope_program_effect"));
+            int r0 = gridUpdateScope.Rows.Add(I18n.T("updates_scope_program"), true, I18n.T("updates_scope_program_effect"));
             gridUpdateScope.Rows[r0].Cells[1].ReadOnly = true;
             gridUpdateScope.Rows[r0].Cells[1].Style.BackColor = Ui.Panel; gridUpdateScope.Rows[r0].Cells[1].Style.ForeColor = Ui.Muted;
             gridUpdateScope.Rows[r0].Cells[1].Style.SelectionBackColor = Ui.Panel; gridUpdateScope.Rows[r0].Cells[1].Style.SelectionForeColor = Ui.Muted;
@@ -357,17 +358,21 @@ namespace ZentraManager
             gridUpdateScope.Rows[idx].Tag = key;
         }
 
+        private static bool CellBool(object v)
+        {
+            if (v is bool) return (bool)v;
+            if (v == null || v == DBNull.Value) return false;
+            bool parsed;
+            return bool.TryParse(Convert.ToString(v).Trim(), out parsed) && parsed;
+        }
+
         private bool ScopeAllowed(string key, bool fallback)
         {
             try { gridUpdateScope.EndEdit(); } catch { }
             foreach (DataGridViewRow row in gridUpdateScope.Rows)
             {
                 if (string.Equals(Convert.ToString(row.Tag), key, StringComparison.Ordinal))
-                {
-                    object v = row.Cells[1].Value;
-                    if (v is bool) return (bool)v;
-                    return v != null && Convert.ToBoolean(v);
-                }
+                    return CellBool(row.Cells[1].Value);
             }
             return fallback;
         }
@@ -458,36 +463,114 @@ namespace ZentraManager
 
             table.Controls.Add(MakeSeparator(), 0, 10);
 
-            GroupBox limitsBox = new ThemedGroupBox { Text = I18n.T("integration_limits_title"), Dock = DockStyle.Top, Height = 200, Padding = new Padding(12), Margin = new Padding(0, 0, 0, 8) };
-            TableLayoutPanel limitsTable = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+            GroupBox limitsBox = new ThemedGroupBox { Text = I18n.T("integration_limits_title"), Dock = DockStyle.Top, Height = 260, Padding = new Padding(12), Margin = new Padding(0, 0, 0, 8) };
+            TableLayoutPanel limitsTable = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
             limitsTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            limitsTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             limitsTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             limitsBox.Controls.Add(limitsTable);
             DataGridView limitsGrid = new DataGridView();
             limitsGrid.Name = "gridLimits";
             limitsGrid.Dock = DockStyle.Fill;
             limitsGrid.AllowUserToAddRows = false;
+            limitsGrid.AllowUserToDeleteRows = false;
+            limitsGrid.AllowUserToResizeRows = false;
             limitsGrid.RowHeadersVisible = false;
-            limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitModel", HeaderText = I18n.T("col_model"), Width = 180 });
-            limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitContext", HeaderText = I18n.T("integration_limits_context"), Width = 140 });
-            limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitOutput", HeaderText = I18n.T("integration_limits_output"), Width = 140 });
+            limitsGrid.SelectionMode = DataGridViewSelectionMode.CellSelect;
+            limitsGrid.MultiSelect = false;
+            limitsGrid.EditMode = DataGridViewEditMode.EditOnEnter;
+            limitsGrid.AutoGenerateColumns = false;
+            limitsGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            limitsGrid.Font = new Font("Segoe UI", 9F);
+            limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitModel", HeaderText = I18n.T("col_model"), ReadOnly = true, FillWeight = 34 });
+            limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitContext", HeaderText = I18n.T("integration_limits_context"), FillWeight = 33 });
+            limitsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colLimitOutput", HeaderText = I18n.T("integration_limits_output"), FillWeight = 33 });
             tips.SetToolTip(limitsGrid, I18n.T("tip_limits_grid"));
             limitsTable.Controls.Add(limitsGrid, 0, 0);
             FlowLayoutPanel limitsButtons = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
             Button btnSaveLimits = Ui.Button(I18n.T("integration_limits_save"), true, 140); btnSaveLimits.Name = "btnSaveLimits"; limitsButtons.Controls.Add(btnSaveLimits);
             tips.SetToolTip(btnSaveLimits, I18n.T("tip_limits_save"));
-            Label limitsHelp = new Label { Text = I18n.T("integration_limits_help"), AutoSize = true, MaximumSize = new Size(520, 0), ForeColor = Ui.Muted, Margin = new Padding(8, 6, 0, 0) };
+            Button btnLimitsDefaults = Ui.Button(I18n.T("integration_limits_apply_all"), false, 250); btnLimitsDefaults.Name = "btnLimitsDefaults"; limitsButtons.Controls.Add(btnLimitsDefaults);
+            tips.SetToolTip(btnLimitsDefaults, I18n.T("tip_limits_apply_all"));
+            Button btnLimitsExpand = Ui.Button(I18n.T("expand_area"), false, 90); btnLimitsExpand.Name = "btnLimitsExpand"; limitsButtons.Controls.Add(btnLimitsExpand);
+            tips.SetToolTip(btnLimitsExpand, I18n.T("tip_expand_area"));
+            Label limitsHelp = new Label { Text = I18n.T("integration_limits_help"), AutoSize = true, MaximumSize = new Size(560, 0), ForeColor = Ui.Muted, Margin = new Padding(8, 6, 0, 0) };
             limitsButtons.Controls.Add(limitsHelp);
             limitsTable.Controls.Add(limitsButtons, 0, 1);
             table.Controls.Add(limitsBox, 0, 11);
+            btnLimitsDefaults.Click += delegate
+            {
+                limitsGrid.EndEdit();
+                foreach (DataGridViewRow row in limitsGrid.Rows)
+                {
+                    row.Cells["colLimitContext"].Value = LimitsStore.DefaultContext;
+                    row.Cells["colLimitOutput"].Value = LimitsStore.DefaultOutput;
+                }
+            };
+            btnLimitsExpand.Click += delegate
+            {
+                bool expanded = limitsBox.Height > 300;
+                limitsBox.Height = expanded ? 260 : 460;
+                btnLimitsExpand.Text = I18n.T(expanded ? "expand_area" : "collapse_area");
+            };
 
-            table.Controls.Add(MakeSeparator(), 0, 12);
+            GroupBox capsBox = new ThemedGroupBox { Text = I18n.T("integration_caps_title"), Dock = DockStyle.Top, Height = 260, Padding = new Padding(12), Margin = new Padding(0, 0, 0, 8) };
+            TableLayoutPanel capsTable = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+            capsTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            capsTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            capsBox.Controls.Add(capsTable);
+            DataGridView capsGrid = new DataGridView();
+            capsGrid.Name = "gridCapabilities";
+            capsGrid.Dock = DockStyle.Fill;
+            capsGrid.AllowUserToAddRows = false;
+            capsGrid.AllowUserToDeleteRows = false;
+            capsGrid.AllowUserToResizeRows = false;
+            capsGrid.RowHeadersVisible = false;
+            capsGrid.SelectionMode = DataGridViewSelectionMode.CellSelect;
+            capsGrid.MultiSelect = false;
+            capsGrid.AutoGenerateColumns = false;
+            capsGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            capsGrid.EditMode = DataGridViewEditMode.EditOnEnter;
+            capsGrid.Font = new Font("Segoe UI", 9F);
+            capsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colCapProvider", HeaderText = I18n.T("col_provider"), ReadOnly = true, FillWeight = 20 });
+            capsGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colCapModel", HeaderText = I18n.T("col_model"), ReadOnly = true, FillWeight = 34 });
+            capsGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "colCapImages", HeaderText = I18n.T("model_col_images"), FillWeight = 9 });
+            capsGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "colCapAudio", HeaderText = I18n.T("model_col_audio"), FillWeight = 9 });
+            capsGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "colCapVideo", HeaderText = I18n.T("model_col_video"), FillWeight = 9 });
+            capsGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "colCapPdf", HeaderText = I18n.T("model_col_pdf"), FillWeight = 9 });
+            capsGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "colCapTools", HeaderText = I18n.T("model_col_tools"), FillWeight = 10 });
+            tips.SetToolTip(capsGrid, I18n.T("tip_caps_grid"));
+            capsGrid.CurrentCellDirtyStateChanged += delegate
+            {
+                try
+                {
+                    if (capsGrid.IsCurrentCellDirty && capsGrid.CurrentCell is DataGridViewCheckBoxCell)
+                        capsGrid.CommitEdit(DataGridViewDataErrorContexts.Commit);
+                }
+                catch { }
+            };
+            capsTable.Controls.Add(capsGrid, 0, 0);
+            FlowLayoutPanel capsButtons = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
+            Button btnSaveCapabilities = Ui.Button(I18n.T("integration_caps_save"), true, 180); btnSaveCapabilities.Name = "btnSaveCapabilities"; capsButtons.Controls.Add(btnSaveCapabilities);
+            tips.SetToolTip(btnSaveCapabilities, I18n.T("tip_caps_save"));
+            Button btnCapsExpand = Ui.Button(I18n.T("expand_area"), false, 90); btnCapsExpand.Name = "btnCapsExpand"; capsButtons.Controls.Add(btnCapsExpand);
+            tips.SetToolTip(btnCapsExpand, I18n.T("tip_expand_area"));
+            Label capsHelp = new Label { Text = I18n.T("integration_caps_help"), AutoSize = true, MaximumSize = new Size(560, 0), ForeColor = Ui.Muted, Margin = new Padding(8, 6, 0, 0) };
+            capsButtons.Controls.Add(capsHelp);
+            capsTable.Controls.Add(capsButtons, 0, 1);
+            table.Controls.Add(capsBox, 0, 12);
+            btnCapsExpand.Click += delegate
+            {
+                bool expanded = capsBox.Height > 300;
+                capsBox.Height = expanded ? 260 : 460;
+                btnCapsExpand.Text = I18n.T(expanded ? "expand_area" : "collapse_area");
+            };
+
+            table.Controls.Add(MakeSeparator(), 0, 13);
 
             Label helpOpenCode = new Label { Text = I18n.T("api_help_opencode"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 6, 0, 6) };
-            table.Controls.Add(helpOpenCode, 0, 13);
+            table.Controls.Add(helpOpenCode, 0, 14);
             Label helpLegacy = new Label { Text = I18n.T("api_help_legacy"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 6) };
-            table.Controls.Add(helpLegacy, 0, 14);
+            table.Controls.Add(helpLegacy, 0, 15);
 
             FlowLayoutPanel helpActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 6, 0, 0) };
             Button sync = Ui.Button(I18n.T("api_sync_opencode"), false, 310); sync.Name = "btnSyncOpencode"; helpActions.Controls.Add(sync);
@@ -496,9 +579,9 @@ namespace ZentraManager
             tips.SetToolTip(sync, I18n.T("tip_sync_models"));
             connect.Click += delegate { if (connectAction != null) connectAction(); };
             tips.SetToolTip(connect, I18n.T("tip_connect"));
-            table.Controls.Add(helpActions, 0, 15);
+            table.Controls.Add(helpActions, 0, 16);
 
-            GroupBox chainsBox = new ThemedGroupBox { Text = I18n.T("chains_title"), Dock = DockStyle.Top, Height = 220, Padding = new Padding(12), Margin = new Padding(0, 8, 0, 8) };
+            GroupBox chainsBox = new ThemedGroupBox { Text = I18n.T("chains_title"), Dock = DockStyle.Top, Height = 280, Padding = new Padding(12), Margin = new Padding(0, 8, 0, 8) };
             TableLayoutPanel chainsTable = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
             chainsTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
             chainsTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
@@ -514,7 +597,8 @@ namespace ZentraManager
             Button btnChainNew = Ui.Button(I18n.T("chains_new"), false, 80); btnChainNew.Name = "btnChainNew";
             Button btnChainSave = Ui.Button(I18n.T("chains_save"), true, 140); btnChainSave.Name = "btnChainSave";
             Button btnChainRemove = Ui.Button(I18n.T("chains_remove"), false, 100); btnChainRemove.Name = "btnChainRemove";
-            chainsBar.Controls.Add(txtChainName); chainsBar.Controls.Add(btnChainNew); chainsBar.Controls.Add(btnChainSave); chainsBar.Controls.Add(btnChainRemove);
+            Button btnChainsExpand = Ui.Button(I18n.T("expand_area"), false, 90); btnChainsExpand.Name = "btnChainsExpand";
+            chainsBar.Controls.Add(txtChainName); chainsBar.Controls.Add(btnChainNew); chainsBar.Controls.Add(btnChainSave); chainsBar.Controls.Add(btnChainRemove); chainsBar.Controls.Add(btnChainsExpand);
             chainsTable.Controls.Add(chainsBar, 0, 1);
             chainsTable.SetColumnSpan(chainsBar, 2);
             tips.SetToolTip(lstChains, I18n.T("tip_chains_list"));
@@ -523,18 +607,25 @@ namespace ZentraManager
             tips.SetToolTip(btnChainNew, I18n.T("tip_chain_new"));
             tips.SetToolTip(btnChainSave, I18n.T("tip_chain_save"));
             tips.SetToolTip(btnChainRemove, I18n.T("tip_chain_remove"));
-            table.Controls.Add(chainsBox, 0, 16);
+            tips.SetToolTip(btnChainsExpand, I18n.T("tip_expand_area"));
+            table.Controls.Add(chainsBox, 0, 17);
             Label chainsHelp = new Label { Text = I18n.T("chains_help"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 8) };
-            table.Controls.Add(chainsHelp, 0, 17);
+            table.Controls.Add(chainsHelp, 0, 18);
+            btnChainsExpand.Click += delegate
+            {
+                bool expanded = chainsBox.Height > 320;
+                chainsBox.Height = expanded ? 280 : 480;
+                btnChainsExpand.Text = I18n.T(expanded ? "expand_area" : "collapse_area");
+            };
 
             chkOrchestrator.Name = "chkOrchestrator";
             chkOrchestrator.Text = I18n.T("orchestrator_enabled");
             chkOrchestrator.AutoSize = true;
             chkOrchestrator.Checked = cfg.OrchestratorEnabled;
             chkOrchestrator.Margin = new Padding(0, 4, 0, 4);
-            table.Controls.Add(chkOrchestrator, 0, 18);
+            table.Controls.Add(chkOrchestrator, 0, 19);
             Label orchHelp = new Label { Text = I18n.T("orchestrator_help"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 8) };
-            table.Controls.Add(orchHelp, 0, 19);
+            table.Controls.Add(orchHelp, 0, 20);
             tips.SetToolTip(chkOrchestrator, I18n.T("tip_orchestrator"));
 
             foreach (Provider cp in cfg.Cadeia) if (cp != null && !string.IsNullOrWhiteSpace(cp.Id)) clbProviders.Items.Add(cp.Id);
@@ -596,6 +687,7 @@ namespace ZentraManager
                 refreshChainList();
                 lstChains.SelectedItem = name;
                 if (loadLimitsAction != null) loadLimitsAction();
+                if (loadCapabilitiesAction != null) loadCapabilitiesAction();
                 if (providersChangedAction != null) providersChangedAction();
                 UiMessageBox.Show(this, I18n.T("chains_saved") + "  model: " + name, I18n.T("chains_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
@@ -612,6 +704,7 @@ namespace ZentraManager
                 txtChainName.Text = "";
                 clearChainChecks();
                 if (loadLimitsAction != null) loadLimitsAction();
+                if (loadCapabilitiesAction != null) loadCapabilitiesAction();
                 if (providersChangedAction != null) providersChangedAction();
                 UiMessageBox.Show(this, I18n.T("chains_removed"), I18n.T("chains_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
@@ -662,6 +755,7 @@ namespace ZentraManager
                         return;
                     }
                     if (loadLimitsAction != null) loadLimitsAction();
+                    if (loadCapabilitiesAction != null) loadCapabilitiesAction();
                     UiMessageBox.Show(this, I18n.T("integration_sync_ok", row.Name), I18n.T("settings_integrations"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                     refreshGrid();
                 }
@@ -824,6 +918,88 @@ namespace ZentraManager
             };
             loadLimitsAction();
 
+            loadCapabilitiesAction = delegate
+            {
+                capsGrid.Rows.Clear();
+                Dictionary<string, ModelCapabilities> store = CapabilitiesStore.Load();
+                List<Provider> list = new List<Provider>();
+                List<string> seen = new List<string>();
+                try
+                {
+                    ConfigStore c = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                    if (c != null)
+                    {
+                        if (c.Cadeia != null)
+                            foreach (Provider p in c.Cadeia)
+                                if (p != null && !string.IsNullOrWhiteSpace(p.Id) && !seen.Contains(p.Id))
+                                { seen.Add(p.Id); list.Add(p); }
+                        if (c.Desativados != null)
+                            foreach (Provider p in c.Desativados)
+                                if (p != null && !string.IsNullOrWhiteSpace(p.Id) && !seen.Contains(p.Id))
+                                { seen.Add(p.Id); list.Add(p); }
+                    }
+                }
+                catch { }
+                foreach (Provider p in list)
+                {
+                    ModelCapabilities e = CapabilitiesStore.EffectiveForProvider(store, p);
+                    int idx = capsGrid.Rows.Add(p.Id, p.Model, e.images, e.audio, e.video, e.pdf, e.tools);
+                    capsGrid.Rows[idx].Tag = p;
+                }
+            };
+            loadCapabilitiesAction();
+
+            btnSaveCapabilities.Click += delegate
+            {
+                try
+                {
+                    capsGrid.EndEdit();
+                    Dictionary<string, ModelCapabilities> store = CapabilitiesStore.Load();
+                    foreach (DataGridViewRow r in capsGrid.Rows)
+                    {
+                        Provider p = r.Tag as Provider;
+                        if (p == null) continue;
+                        string key = !string.IsNullOrWhiteSpace(p.Model) ? p.Model.Trim() : p.Id.Trim();
+                        if (key.Length == 0) continue;
+                        store[key] = new ModelCapabilities
+                        {
+                            images = CellBool(r.Cells["colCapImages"].Value),
+                            audio = CellBool(r.Cells["colCapAudio"].Value),
+                            video = CellBool(r.Cells["colCapVideo"].Value),
+                            pdf = CellBool(r.Cells["colCapPdf"].Value),
+                            tools = CellBool(r.Cells["colCapTools"].Value)
+                        };
+                        if (!string.Equals(key, p.Id.Trim(), StringComparison.OrdinalIgnoreCase) && store.ContainsKey(p.Id.Trim()))
+                            store.Remove(p.Id.Trim());
+                    }
+                    CapabilitiesStore.Save(store);
+                    ConfigStore disk = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                    CapabilitiesStore.ApplyToConfig(disk, store);
+                    disk.Salvar();
+                    cfg.Cadeia = disk.Cadeia; cfg.Desativados = disk.Desativados;
+                    loadCapabilitiesAction();
+                    string syncNote = "";
+                    try
+                    {
+                        string opencode = OpenCodeSync.DefaultConfigPath();
+                        if (File.Exists(opencode))
+                        {
+                            OpenCodeSyncResult sr = OpenCodeSync.Sync(disk, opencode, OpenCodeSync.DefaultBackupRoot(), false);
+                            syncNote = sr.Ok ? " " + I18n.T("integration_limits_synced", sr.Count) : " " + I18n.T("api_sync_failed", Diagnostics.Sanitize(sr.Message));
+                        }
+                    }
+                    catch (Exception ex) { syncNote = " " + I18n.T("api_sync_failed", Diagnostics.Sanitize(ex.Message)); }
+                    Diagnostics.Record("settings", "capabilities_saved", "models=" + store.Count);
+                    if (providersChangedAction != null) providersChangedAction();
+                    if (loadLimitsAction != null) loadLimitsAction();
+                    UiMessageBox.Show(this, I18n.T("integration_caps_saved") + syncNote, I18n.T("settings_integrations"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    UiMessageBox.Show(this, Diagnostics.Sanitize(ex.Message), I18n.T("error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            };
+
             btnSaveLimits.Click += delegate
             {
                 try
@@ -921,6 +1097,7 @@ namespace ZentraManager
             }
             Diagnostics.Record("settings", "opencode_sync_ok", "models=" + r.Count + "; backup=" + (r.BackupPath.Length > 0 ? "created" : "none"));
             if (loadLimitsAction != null) loadLimitsAction();
+            if (loadCapabilitiesAction != null) loadCapabilitiesAction();
             UiMessageBox.Show(this, I18n.T("api_sync_ok", r.Count), I18n.T("settings_api"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 

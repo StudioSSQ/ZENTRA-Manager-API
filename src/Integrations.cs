@@ -171,17 +171,21 @@ namespace ZentraManager
                 Dictionary<string, ModelLimit> limits = null;
                 try { limits = LimitsStore.Load(); } catch { limits = new Dictionary<string, ModelLimit>(StringComparer.OrdinalIgnoreCase); }
                 if (limits == null) limits = new Dictionary<string, ModelLimit>(StringComparer.OrdinalIgnoreCase);
+                Dictionary<string, ModelCapabilities> capStore = null;
+                try { capStore = CapabilitiesStore.Load(); } catch { capStore = new Dictionary<string, ModelCapabilities>(StringComparer.OrdinalIgnoreCase); }
+                if (capStore == null) capStore = new Dictionary<string, ModelCapabilities>(StringComparer.OrdinalIgnoreCase);
 
                 Dictionary<string, object> models = new Dictionary<string, object>();
                 bool anyImages = false, anyAudio = false, anyVideo = false, anyPdf = false, anyTools = false;
                 foreach (Provider p in cfg.Cadeia)
                 {
                     if (p == null) continue;
-                    if (p.SupportsImages) anyImages = true;
-                    if (p.SupportsAudio) anyAudio = true;
-                    if (p.SupportsVideo) anyVideo = true;
-                    if (p.SupportsPdf) anyPdf = true;
-                    if (p.SupportsTools) anyTools = true;
+                    ModelCapabilities ec = CapabilitiesStore.EffectiveForProvider(capStore, p);
+                    if (ec.images) anyImages = true;
+                    if (ec.audio) anyAudio = true;
+                    if (ec.video) anyVideo = true;
+                    if (ec.pdf) anyPdf = true;
+                    if (ec.tools) anyTools = true;
                 }
                 Dictionary<string, object> auto = new Dictionary<string, object>();
                 auto["name"] = "Auto (roteador ZENTRA) - " + CapabilityLabel(anyImages, anyAudio, anyVideo, anyPdf, anyTools);
@@ -191,10 +195,11 @@ namespace ZentraManager
                 foreach (Provider p in cfg.Cadeia)
                 {
                     if (p == null || string.IsNullOrWhiteSpace(p.Id)) continue;
+                    ModelCapabilities ec = CapabilitiesStore.EffectiveForProvider(capStore, p);
                     Dictionary<string, object> entry = new Dictionary<string, object>();
-                    entry["name"] = Cap(p.Id) + " (via ZENTRA) - " + CapabilityLabel(p.SupportsImages, p.SupportsAudio, p.SupportsVideo, p.SupportsPdf, p.SupportsTools);
+                    entry["name"] = Cap(p.Id) + " (via ZENTRA) - " + CapabilityLabel(ec.images, ec.audio, ec.video, ec.pdf, ec.tools);
                     ApplyLimit(entry, p.Id, p.Model, limits);
-                    ApplyCapabilities(entry, p.SupportsImages, p.SupportsAudio, p.SupportsVideo, p.SupportsPdf, p.SupportsTools);
+                    ApplyCapabilities(entry, ec.images, ec.audio, ec.video, ec.pdf, ec.tools);
                     models[p.Id] = entry;
                 }
                 zentra["models"] = models;

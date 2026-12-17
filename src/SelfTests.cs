@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
+using System.Windows.Forms;
 
 namespace ZentraManager
 {
@@ -33,11 +34,13 @@ namespace ZentraManager
                 TestTheme();
                 TestRoundtrip();
                 TestCredentialPreservation();
+                TestSettingsUi();
                 TestSanitizerAndLogging();
                 TestRouterToken();
                 TestOpenCodeSync();
                 TestOpenCodeAdapter();
                 TestCapabilitiesChains();
+                TestCapabilitiesStore();
                 TestModelCapabilities();
                 TestUpdateScopeAndRecovery();
                 TestUpdatePreservation();
@@ -160,14 +163,75 @@ namespace ZentraManager
             }
         }
 
+        private static void TestSettingsUi()
+        {
+            ConfigStore c = new ConfigStore();
+            c.Cadeia.Add(new Provider { Id = "groq", Model = "m1", BaseUrl = "https://example.com/v1/chat/completions", KeySource = "env:X", SupportsImages = false, SupportsTools = true });
+            c.Cadeia.Add(new Provider { Id = "gemini", Model = "m2", BaseUrl = "https://example.com/v1/chat/completions", KeySource = "env:X", SupportsImages = true });
+            c.Cadeias["code"] = new List<string>(new string[] { "groq", "gemini" });
+            using (SettingsForm f = new SettingsForm(c))
+            {
+                DataGridView scope = f.Controls.Find("gridUpdateScope", true)[0] as DataGridView;
+                Check("settings_update_scope_grid", scope != null && scope.Rows.Count == 4 && scope.Rows[0].Cells[1].Value is bool, "update scope grid builds with boolean cells");
+
+                DataGridView limits = f.Controls.Find("gridLimits", true)[0] as DataGridView;
+                Check("settings_limits_grid", limits != null && limits.Columns["colLimitModel"] != null && limits.Columns["colLimitModel"].ReadOnly
+                    && limits.Columns["colLimitContext"] != null && limits.Columns["colLimitOutput"] != null, "limits grid with read-only model column");
+
+                DataGridView caps = f.Controls.Find("gridCapabilities", true)[0] as DataGridView;
+                Check("settings_capabilities_grid", caps != null && caps.Columns["colCapProvider"] != null && caps.Columns["colCapProvider"].ReadOnly
+                    && caps.Columns["colCapModel"] != null && caps.Columns["colCapModel"].ReadOnly
+                    && caps.Columns["colCapImages"] != null && caps.Columns["colCapTools"] != null, "capabilities grid with read-only provider/model columns");
+
+                ListBox chains = f.Controls.Find("lstChains", true)[0] as ListBox;
+                TextBox name = f.Controls.Find("txtChainName", true)[0] as TextBox;
+                CheckedListBox clb = f.Controls.Find("clbChainProviders", true)[0] as CheckedListBox;
+                Button newBtn = f.Controls.Find("btnChainNew", true)[0] as Button;
+                if (chains.Items.Count == 0) chains.Items.Add("code");
+                chains.SelectedIndex = 0;
+                MethodInfo onClick = typeof(Button).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic);
+                onClick.Invoke(newBtn, new object[] { EventArgs.Empty });
+                Check("settings_new_chain_clears_selection", chains.SelectedIndex == -1 && name.Text.Length == 0 && clb.CheckedItems.Count == 0,
+                    "new chain clears previous chain selection, name and checks");
+
+                bool expandOk = f.Controls.Find("btnLimitsExpand", true).Length == 1 && f.Controls.Find("btnCapsExpand", true).Length == 1
+                    && f.Controls.Find("btnChainsExpand", true).Length == 1 && f.Controls.Find("btnLimitsDefaults", true).Length == 1;
+                Check("settings_expand_and_defaults_buttons", expandOk, "expand and default buttons present for limits, capabilities and chains");
+            }
+        }
+
         private static void TestCredentialPreservation()
         {
-            Provider existing = new Provider { Id = "groq", BaseUrl = "https://api.groq.com/openai/v1/chat/completions", Model = "m", KeySource = "env:GROQ_API_KEY" };
+            Provider existing = new Provider { Id = "groq", BaseUrl = "https://api.groq.com/openai/v1/chat/completions", Model = "m", KeySource = "env:ZENTRA_SELFTEST_MISSING_KEY" };
             using (ProviderForm form = new ProviderForm(existing))
             {
                 MethodInfo method = typeof(ProviderForm).GetMethod("BuildProvider", BindingFlags.Instance | BindingFlags.NonPublic);
                 Provider result = (Provider)method.Invoke(form, null);
-                Check("edit_blank_key_preserves_source", result.KeySource == "env:GROQ_API_KEY" && string.IsNullOrEmpty(form.ChaveNova), "no credential rewrite when key field is blank");
+                Check("edit_blank_key_preserves_source", result.KeySource == "env:ZENTRA_SELFTEST_MISSING_KEY" && string.IsNullOrEmpty(form.ChaveNova), "no credential rewrite when key field is blank");
+            }
+
+            string envName = "ZENTRA_SELFTEST_VISIBLE_KEY";
+            string oldProcess = Environment.GetEnvironmentVariable(envName, EnvironmentVariableTarget.Process);
+            try
+            {
+                Environment.SetEnvironmentVariable(envName, "ztest-secret-123", EnvironmentVariableTarget.Process);
+                Provider withKey = new Provider { Id = "groq", BaseUrl = "https://api.groq.com/openai/v1/chat/completions", Model = "m", KeySource = "env:" + envName };
+                using (ProviderForm form = new ProviderForm(withKey))
+                {
+                    System.Windows.Forms.TextBox keyBox = form.Controls.Find("txtKey", true)[0] as System.Windows.Forms.TextBox;
+                    bool prefilled = keyBox != null && keyBox.Text == "ztest-secret-123" && keyBox.UseSystemPasswordChar;
+                    MethodInfo method = typeof(ProviderForm).GetMethod("BuildProvider", BindingFlags.Instance | BindingFlags.NonPublic);
+                    Provider same = (Provider)method.Invoke(form, null);
+                    Check("edit_key_prefilled_masked", prefilled, "existing key loaded in masked key field");
+                    Check("edit_key_unchanged_preserves_source", same.KeySource == "env:" + envName && string.IsNullOrEmpty(form.ChaveNova), "confirmation without edits keeps the current credential");
+                    keyBox.Text = "ztest-secret-456";
+                    Provider changed = (Provider)method.Invoke(form, null);
+                    Check("edit_key_new_value_pending", changed.KeySource == "env:" + ApiProbe.EnvNamePara("groq") && form.ChaveNova == "ztest-secret-456", "new typed key is marked pending for saving");
+                }
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(envName, oldProcess, EnvironmentVariableTarget.Process);
             }
         }
 
@@ -360,6 +424,65 @@ namespace ZentraManager
             finally
             {
                 try { if (File.Exists(LimitsStore.FilePath)) File.Delete(LimitsStore.FilePath); } catch { }
+                try { Directory.Delete(root, true); } catch { }
+            }
+        }
+
+        private static void TestCapabilitiesStore()
+        {
+            string capPath = CapabilitiesStore.FilePath;
+            string backup = File.Exists(capPath) ? File.ReadAllText(capPath, Encoding.UTF8) : null;
+            string root = Path.Combine(AppPaths.Root, "caps-store-test");
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            Directory.CreateDirectory(root);
+            try
+            {
+                Dictionary<string, ModelCapabilities> store = new Dictionary<string, ModelCapabilities>(StringComparer.OrdinalIgnoreCase);
+                store["gemini-2.5-pro"] = new ModelCapabilities { images = true, audio = true, video = true, pdf = true, tools = true };
+                CapabilitiesStore.Save(store);
+                Dictionary<string, ModelCapabilities> loaded = CapabilitiesStore.Load();
+                Check("caps_store_roundtrip", loaded.ContainsKey("gemini-2.5-pro") && loaded["gemini-2.5-pro"].images && loaded["gemini-2.5-pro"].audio && loaded["gemini-2.5-pro"].video && loaded["gemini-2.5-pro"].pdf && loaded["gemini-2.5-pro"].tools, "capabilities.json saved and loaded per model");
+
+                Provider gem = new Provider { Id = "gemini", Model = "gemini-2.5-pro", SupportsImages = false, SupportsAudio = false, SupportsVideo = false, SupportsPdf = false, SupportsTools = false };
+                ModelCapabilities eff = CapabilitiesStore.EffectiveForProvider(loaded, gem);
+                Check("caps_store_overrides_provider", eff.images && eff.audio && eff.video && eff.pdf && eff.tools, "model entry in capabilities.json overrides stale provider flags");
+
+                Provider llava = new Provider { Id = "groq", Model = "llava-1.5-7b", SupportsImages = false };
+                ModelCapabilities auto = CapabilitiesStore.EffectiveForProvider(loaded, llava);
+                Check("caps_store_autodetect_model", auto.images, "model without stored entry gets name-based automatic detection");
+
+                store["llava-1.5-7b"] = new ModelCapabilities();
+                CapabilitiesStore.Save(store);
+                ModelCapabilities forcedOff = CapabilitiesStore.EffectiveForProvider(CapabilitiesStore.Load(), llava);
+                Check("caps_store_explicit_false", !forcedOff.images && !forcedOff.tools && !forcedOff.audio && !forcedOff.video && !forcedOff.pdf, "saved unchecked capabilities override heuristics without legacy inheritance");
+
+                ConfigStore cfg = new ConfigStore();
+                cfg.Cadeia.Add(gem);
+                Provider disabled = new Provider { Id = "gemini", Model = "gemini-2.5-pro" };
+                cfg.Desativados.Add(disabled);
+                CapabilitiesStore.ApplyToConfig(cfg, CapabilitiesStore.Load());
+                Check("caps_store_apply_config", gem.SupportsImages && gem.SupportsAudio && disabled.SupportsPdf && disabled.SupportsTools, "capabilities applied to providers.json chain and disabled lists");
+
+                // Sync do OpenCode usa o store mesmo quando o provedor em memoria esta desatualizado.
+                ConfigStore oc = new ConfigStore();
+                oc.Porta = 8765;
+                oc.Cadeia.Add(new Provider { Id = "gemini", Model = "gemini-2.5-pro", BaseUrl = "https://x/v1/chat/completions", KeySource = "env:G", SupportsImages = false });
+                Dictionary<string, ModelCapabilities> restored = new Dictionary<string, ModelCapabilities>(StringComparer.OrdinalIgnoreCase);
+                restored["gemini-2.5-pro"] = new ModelCapabilities { images = true, audio = true, video = true, pdf = true, tools = true };
+                CapabilitiesStore.Save(restored);
+                string config = Path.Combine(root, "opencode.json");
+                string backupRoot = Path.Combine(root, "backups");
+                OpenCodeSyncResult sr = OpenCodeSync.Sync(oc, config, backupRoot);
+                Dictionary<string, object> parsed = new JavaScriptSerializer().DeserializeObject(File.Exists(config) ? File.ReadAllText(config, Encoding.UTF8) : "") as Dictionary<string, object>;
+                Dictionary<string, object> providerMap = parsed != null && parsed.ContainsKey("provider") ? parsed["provider"] as Dictionary<string, object> : null;
+                Dictionary<string, object> zentra = providerMap != null && providerMap.ContainsKey("zentra") ? providerMap["zentra"] as Dictionary<string, object> : null;
+                Dictionary<string, object> models = zentra != null && zentra.ContainsKey("models") ? zentra["models"] as Dictionary<string, object> : null;
+                Dictionary<string, object> mGemini = models != null && models.ContainsKey("gemini") ? models["gemini"] as Dictionary<string, object> : null;
+                Check("caps_store_opencode_sync", sr.Ok && HasModality(mGemini, "image") && HasModality(mGemini, "audio") && HasModality(mGemini, "video") && HasModality(mGemini, "pdf") && mGemini != null && Convert.ToBoolean(mGemini["tool_call"]), "OpenCode modalities follow capabilities.json");
+            }
+            finally
+            {
+                try { if (backup != null) File.WriteAllText(capPath, backup, new UTF8Encoding(false)); else if (File.Exists(capPath)) File.Delete(capPath); } catch { }
                 try { Directory.Delete(root, true); } catch { }
             }
         }

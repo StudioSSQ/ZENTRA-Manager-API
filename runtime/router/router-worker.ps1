@@ -66,20 +66,25 @@ try {
     $swAll = [Diagnostics.Stopwatch]::StartNew()
     $caps = Get-RequestCapabilities $body
     $isMultimodal = $caps.images
-    $order = Get-ChainOrder $cfg $alias $body
-    $ordemIds = (@($order) | ForEach-Object { [string]$_.id }) -join '>'
-    Write-RouterLog $LogPath ("REQ alias={0} stream={1} imagem={2} ferramentas={3} bytes={4} ordem={5}" -f $alias, $stream, $isMultimodal, $caps.tools, $body.Length, $ordemIds)
-
-    # Detecao multimodal: se a requisicao contem imagem, filtra apenas provedores que suportam imagens
-    if ($isMultimodal) {
-        $order = @($order | Where-Object { $_.supports_images -eq $true })
+    $capStore = Read-CapabilitiesStore (Join-Path (Split-Path -Parent $ConfigPath) 'capabilities.json')
+    $required = @($caps.required)
+    $order = @(Get-ChainOrder $cfg $alias $body $capStore)
+    if ($required.Count -gt 0) {
+        # Filtro defensivo: nunca manda imagem/audio/video/PDF para provedor incompativel.
+        $order = @($order | Where-Object { Test-ProviderCapabilities $_ $required $capStore })
         if ($order.Count -eq 0) {
-            Write-RouterLog $LogPath ("MULTIMODAL alias={0} :: nenhum provedor suporta imagem" -f $alias)
-            Write-JsonToContext $ctx 400 @{ error = @{ message = "Roteador: nenhum provedor da cadeia suporta imagem"; type = 'multimodal_no_provider' } }
+            $labelMap = @{ images = 'imagem'; audio = 'audio'; video = 'video'; pdf = 'PDF' }
+            $labels = @($required | ForEach-Object { $labelMap[[string]$_] })
+            $falta = ($labels -join ', ')
+            Write-RouterLog $LogPath ("MULTIMODAL alias={0} :: nenhum provedor suporta {1}" -f $alias, $falta)
+            Write-JsonToContext $ctx 400 @{ error = @{ message = "Roteador: nenhum provedor da cadeia suporta $falta"; type = 'multimodal_no_provider' } }
             return
         }
-        Write-RouterLog $LogPath ("MULTIMODAL alias={0} :: {1} provedores suportam imagem" -f $alias, $order.Count)
+        $ordemIds = (@($order) | ForEach-Object { [string]$_.id }) -join '>'
+        Write-RouterLog $LogPath ("MULTIMODAL alias={0} :: {1} provedores suportam {2} ordem={3}" -f $alias, $order.Count, ($required -join ','), $ordemIds)
     }
+    $ordemIds = (@($order) | ForEach-Object { [string]$_.id }) -join '>'
+    Write-RouterLog $LogPath ("REQ alias={0} stream={1} imagem={2} audio={3} video={4} pdf={5} ferramentas={6} bytes={7} ordem={8}" -f $alias, $stream, $isMultimodal, $caps.audio, $caps.video, $caps.pdf, $caps.tools, $body.Length, $ordemIds)
     if (Test-OrchestratorEnabled $cfg) {
         Write-RouterLog $LogPath ("ORQUESTRADOR alias={0} imagem={1} ferramentas={2} ordem={3}" -f $alias, $isMultimodal, $caps.tools, $ordemIds)
     }
