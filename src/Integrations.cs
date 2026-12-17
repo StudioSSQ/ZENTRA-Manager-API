@@ -75,15 +75,35 @@ namespace ZentraManager
         //   tool_call         -> aceita chamadas de ferramenta
         // Sem isso o OpenCode assume provedor customizado como somente texto e
         // recusa a imagem antes de qualquer requisicao sair da maquina.
-        private static void ApplyCapabilities(Dictionary<string, object> entry, bool images, bool tools)
+        private static void ApplyCapabilities(Dictionary<string, object> entry, bool images, bool audio, bool video, bool pdf, bool tools)
         {
             if (entry == null) return;
+            List<string> input = new List<string>();
+            input.Add("text");
+            if (images) input.Add("image");
+            if (audio) input.Add("audio");
+            if (video) input.Add("video");
+            if (pdf) input.Add("pdf");
             Dictionary<string, object> mod = new Dictionary<string, object>();
-            mod["input"] = images ? new string[] { "text", "image" } : new string[] { "text" };
+            mod["input"] = input.ToArray();
             mod["output"] = new string[] { "text" };
             entry["modalities"] = mod;
-            entry["attachment"] = images;
-            if (tools) entry["tool_call"] = true;
+            entry["attachment"] = images || audio || video || pdf;
+            entry["tool_call"] = tools ? true : false;
+        }
+
+        // Nome visivel no seletor de modelos do cliente: mostra a compatibilidade
+        // no proprio nome, sem depender de passar o mouse.
+        private static string CapabilityLabel(bool images, bool audio, bool video, bool pdf, bool tools)
+        {
+            List<string> parts = new List<string>();
+            parts.Add(I18n.T("cap_text"));
+            if (images) parts.Add(I18n.T("cap_image"));
+            if (audio) parts.Add(I18n.T("cap_audio"));
+            if (video) parts.Add(I18n.T("cap_video"));
+            if (pdf) parts.Add(I18n.T("cap_pdf"));
+            if (tools) parts.Add(I18n.T("cap_tools"));
+            return string.Join(", ", parts.ToArray());
         }
 
         private static string Cap(string value)
@@ -145,26 +165,28 @@ namespace ZentraManager
                 if (limits == null) limits = new Dictionary<string, ModelLimit>(StringComparer.OrdinalIgnoreCase);
 
                 Dictionary<string, object> models = new Dictionary<string, object>();
-                bool anyImages = false;
-                bool anyTools = false;
+                bool anyImages = false, anyAudio = false, anyVideo = false, anyPdf = false, anyTools = false;
                 foreach (Provider p in cfg.Cadeia)
                 {
                     if (p == null) continue;
                     if (p.SupportsImages) anyImages = true;
+                    if (p.SupportsAudio) anyAudio = true;
+                    if (p.SupportsVideo) anyVideo = true;
+                    if (p.SupportsPdf) anyPdf = true;
                     if (p.SupportsTools) anyTools = true;
                 }
                 Dictionary<string, object> auto = new Dictionary<string, object>();
-                auto["name"] = "Auto (roteador ZENTRA)";
+                auto["name"] = "Auto (roteador ZENTRA) - " + CapabilityLabel(anyImages, anyAudio, anyVideo, anyPdf, anyTools);
                 ApplyLimit(auto, "auto", limits);
-                ApplyCapabilities(auto, anyImages, anyTools);
+                ApplyCapabilities(auto, anyImages, anyAudio, anyVideo, anyPdf, anyTools);
                 models["auto"] = auto;
                 foreach (Provider p in cfg.Cadeia)
                 {
                     if (p == null || string.IsNullOrWhiteSpace(p.Id)) continue;
                     Dictionary<string, object> entry = new Dictionary<string, object>();
-                    entry["name"] = Cap(p.Id) + " (via ZENTRA)";
+                    entry["name"] = Cap(p.Id) + " (via ZENTRA) - " + CapabilityLabel(p.SupportsImages, p.SupportsAudio, p.SupportsVideo, p.SupportsPdf, p.SupportsTools);
                     ApplyLimit(entry, p.Id, limits);
-                    ApplyCapabilities(entry, p.SupportsImages, p.SupportsTools);
+                    ApplyCapabilities(entry, p.SupportsImages, p.SupportsAudio, p.SupportsVideo, p.SupportsPdf, p.SupportsTools);
                     if (!entry.ContainsKey("limit") && !string.IsNullOrWhiteSpace(p.Model) && limits.ContainsKey(p.Model))
                     {
                         ModelLimit ml = limits[p.Model];
@@ -200,6 +222,8 @@ namespace ZentraManager
             {
                 if (File.Exists(configPath))
                 {
+                    string existing = File.ReadAllText(configPath, Encoding.UTF8);
+                    if (string.Equals(existing, plan.NewContent, StringComparison.Ordinal)) return;
                     string baseRoot = string.IsNullOrEmpty(backupRoot) ? Path.Combine(AppPaths.Root, "backups", "integrations") : backupRoot;
                     string backupDir = Path.Combine(baseRoot, "opencode", DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
                     Directory.CreateDirectory(backupDir);

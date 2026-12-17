@@ -214,14 +214,17 @@ namespace ZentraManager
             List<string> parts = new List<string>();
             parts.Add(I18n.T("cap_text"));
             if (p.SupportsImages) parts.Add(I18n.T("cap_image"));
+            if (p.SupportsAudio) parts.Add(I18n.T("cap_audio"));
+            if (p.SupportsVideo) parts.Add(I18n.T("cap_video"));
+            if (p.SupportsPdf) parts.Add(I18n.T("cap_pdf"));
             if (p.SupportsTools) parts.Add(I18n.T("cap_tools"));
             return string.Join(", ", parts.ToArray());
         }
 
         private static string CapabilitiesTooltip(Provider p)
         {
-            if (!p.SupportsImages) return I18n.T("tip_capabilities_plain");
-            return I18n.T("tip_capabilities_vision");
+            if (!p.HasAnyInput()) return I18n.T("tip_capabilities_plain");
+            return I18n.T("tip_capabilities_multi");
         }
 
         private void UpdateTitle()
@@ -583,6 +586,25 @@ namespace ZentraManager
                 if (!r.Ok) Write("connection", "sync_error", I18n.T("connect_failure", r.Message));
                 else if (r.Changed) Write("connection", "sync_ok", I18n.T("connect_success"));
             }
+            // Mantem a secao do ZENTRA no opencode.json sempre alinhada com as
+            // capacidades e a chave atual; Apply so grava quando o texto muda.
+            if (cfg.Cadeia.Count > 0)
+            {
+                try
+                {
+                    string opencode = OpenCodeSync.DefaultConfigPath();
+                    if (File.Exists(opencode))
+                    {
+                        OpenCodeSyncResult or = OpenCodeSync.Sync(cfg, opencode, OpenCodeSync.DefaultBackupRoot(), force);
+                        if (!or.Ok) Write("connection", "opencode_sync_error", I18n.T("api_sync_failed", Diagnostics.Sanitize(or.Message)));
+                        else Write("connection", "opencode_sync_ok", I18n.T("opencode_auto_synced", or.Count));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Write("connection", "opencode_sync_error", I18n.T("api_sync_failed", Diagnostics.Sanitize(ex.GetType().Name + ": " + ex.Message)));
+                }
+            }
             UpdateConnectionStatus();
         }
 
@@ -631,6 +653,12 @@ namespace ZentraManager
         private void StartAutoUpdate()
         {
             if (autoUpdateStarted || !AppSettings.Current.AutoUpdate || string.IsNullOrEmpty(UpdateManager.ManifestUrl())) return;
+            if (UpdateManager.HasDestructiveScope())
+            {
+                autoUpdateStarted = true;
+                Write("update", "auto_skipped_user_scope", I18n.T("updates_manual_needed"));
+                return;
+            }
             autoUpdateStarted = true;
             Thread thread = new Thread(delegate()
             {

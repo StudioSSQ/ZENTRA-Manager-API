@@ -6,6 +6,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
@@ -191,6 +192,149 @@ namespace ZentraManager
             }
         }
 
+        // Texto de confirmacao mostrado antes de instalar: lista o que sera
+        // alterado (conforme a tabela de escopo salva em settings.json) e o que
+        // sera preservado, para o usuario decidir com o aviso na frente.
+        public static string BuildConfirmText(string version)
+        {
+            AppSettings s = AppSettings.Current ?? new AppSettings();
+            StringBuilder changed = new StringBuilder();
+            changed.AppendLine("- " + I18n.T("updates_scope_program") + ": " + I18n.T("updates_scope_program_effect"));
+            if (s.UpdateResetPreferences) changed.AppendLine("- " + I18n.T("updates_scope_prefs") + ": " + I18n.T("updates_scope_prefs_effect"));
+            if (s.UpdateResetProviders) changed.AppendLine("- " + I18n.T("updates_scope_providers") + ": " + I18n.T("updates_scope_providers_effect"));
+            if (s.UpdateResyncOpenCode) changed.AppendLine("- " + I18n.T("updates_scope_opencode") + ": " + I18n.T("updates_scope_opencode_effect"));
+            StringBuilder kept = new StringBuilder();
+            if (!s.UpdateResetPreferences) kept.AppendLine("- " + I18n.T("updates_scope_prefs") + ": " + I18n.T("updates_scope_keep"));
+            if (!s.UpdateResetProviders) kept.AppendLine("- " + I18n.T("updates_scope_providers") + ": " + I18n.T("updates_scope_keep"));
+            if (!s.UpdateResyncOpenCode) kept.AppendLine("- " + I18n.T("updates_scope_opencode") + ": " + I18n.T("updates_scope_keep"));
+            kept.AppendLine("- " + I18n.T("updates_never_list"));
+            return I18n.T("updates_confirm_body", version, changed.ToString().TrimEnd(), kept.ToString().TrimEnd());
+        }
+
+        // Restaura as preferencias de fabrica preservando pasta de dados e termos
+        // aceitos; sempre copia settings.json para .bak-<data> antes.
+        public static string ApplyPreferencesReset()
+        {
+            string backup = "";
+            try
+            {
+                string settingsPath = AppPaths.SettingsFile;
+                if (File.Exists(settingsPath))
+                {
+                    backup = settingsPath + ".bak-" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                    File.Copy(settingsPath, backup, true);
+                }
+            }
+            catch (Exception ex) { Diagnostics.Record("update", "prefs_backup_error", ex.GetType().Name); }
+            AppSettings current = AppSettings.Current ?? new AppSettings();
+            AppSettings reset = new AppSettings();
+            reset.TermsAcceptedVersion = current.TermsAcceptedVersion ?? "";
+            reset.DataFolder = current.DataFolder ?? "";
+            reset.Save();
+            Diagnostics.Record("update", "preferences_reset", backup.Length > 0 ? "backup_created" : "no_file");
+            return backup;
+        }
+
+        // Restaura provedores/cadeias vazios de fabrica; chaves ficam no Windows.
+        // Copia providers.json para .bak-<data> antes de escrever.
+        public static string ApplyProvidersReset()
+        {
+            string path = AppPaths.ProvidersFile;
+            string folder = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+            string backup = "";
+            if (File.Exists(path))
+            {
+                try
+                {
+                    backup = path + ".bak-" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                    File.Copy(path, backup, true);
+                }
+                catch (Exception ex)
+                {
+                    Diagnostics.Record("update", "providers_backup_error", ex.GetType().Name);
+                    backup = "";
+                }
+            }
+            ConfigStore factory = ConfigStore.CreateDefault(path);
+            factory.Salvar();
+            Diagnostics.Record("update", "providers_reset", backup.Length > 0 ? "backup_created" : "no_file");
+            return backup;
+        }
+
+        // Reaplica a secao do ZENTRA no opencode.json com as capacidades atuais.
+        // O adapter preserva o resto do arquivo e cria backup antes de escrever.
+        public static bool ResyncOpenCode()
+        {
+            try
+            {
+                string config = OpenCodeAdapter.DefaultConfigPath();
+                if (!File.Exists(config))
+                {
+                    Diagnostics.Record("update", "opencode_resync_skipped", "file_missing");
+                    return false;
+                }
+                ConfigStore cfg = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                if (cfg == null || cfg.Cadeia.Count == 0)
+                {
+                    Diagnostics.Record("update", "opencode_resync_skipped", "no_providers");
+                    return false;
+                }
+                OpenCodeAdapter adapter = new OpenCodeAdapter();
+                IntegrationPlan plan = adapter.BuildPlan(cfg, config);
+                if (plan.HasErrors)
+                {
+                    Diagnostics.Record("update", "opencode_resync_failed", plan.ErrorMessage);
+                    return false;
+                }
+                adapter.Apply(plan, OpenCodeAdapter.DefaultBackupRoot());
+                if (plan.HasErrors)
+                {
+                    Diagnostics.Record("update", "opencode_resync_failed", plan.ErrorMessage);
+                    return false;
+                }
+                Diagnostics.Record("update", "opencode_resynced", "models=" + (cfg.Cadeia.Count + 1));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.Record("update", "opencode_resync_error", ex.GetType().Name + ": " + ex.Message);
+                return false;
+            }
+        }
+
+        // Executado pelo novo executavel logo apos substituir os arquivos do
+        // programa, usando o escopo salvo pelo usuario na aba Atualizacoes.
+        public static void RunPostUpdateActions()
+        {
+            AppSettings s = AppSettings.Current;
+            if (s == null) return;
+            if (s.UpdateResetProviders)
+            {
+                int oldPort = 8765;
+                try
+                {
+                    ConfigStore old = ConfigStore.Carregar(AppPaths.ProvidersFile);
+                    if (old != null) oldPort = old.Porta;
+                }
+                catch { }
+                ApplyProvidersReset();
+                try { ChatBridge.RouterCommand("stop", oldPort); }
+                catch (Exception ex) { Diagnostics.Record("update", "router_stop_error", ex.GetType().Name); }
+            }
+            if (s.UpdateResetPreferences) ApplyPreferencesReset();
+            if (s.UpdateResyncOpenCode) ResyncOpenCode();
+        }
+
+        // Atualizacao silenciosa so troca programa/roteador. Se o usuario marcou
+        // algum escopo destrutivo (restaurar preferencias ou provedores), o app
+        // nao instala sozinho: deixa para a aba Atualizacoes, com confirmacao.
+        public static bool HasDestructiveScope()
+        {
+            AppSettings s = AppSettings.Current;
+            return s != null && (s.UpdateResetPreferences || s.UpdateResetProviders);
+        }
+
         public static void StartApplyAndRestart(string staging)
         {
             string updater = Path.Combine(staging, "ZentraManagerAPI.exe");
@@ -214,7 +358,9 @@ namespace ZentraManager
                     catch (ArgumentException) { }
                 }
                 ApplyFiles(staging, targetDir);
-                Diagnostics.Record("update", "installed", "program files replaced; user data preserved");
+                try { RunPostUpdateActions(); }
+                catch (Exception ex) { Diagnostics.Record("update", "post_actions_error", ex.GetType().Name + ": " + ex.Message); }
+                Diagnostics.Record("update", "installed", "program files replaced; user data handled by update scope");
                 string exe = Path.Combine(targetDir, "ZentraManagerAPI.exe");
                 ProcessStartInfo psi = new ProcessStartInfo(exe);
                 psi.WorkingDirectory = targetDir; psi.UseShellExecute = false;

@@ -18,14 +18,23 @@ namespace ZentraManager
         // mostra as duas na coluna "Capacidades". Nada e' adivinhado em tempo de
         // execucao: o valor gravado aqui e' o que vale.
         public bool SupportsImages = false;
+        public bool SupportsAudio = false;
+        public bool SupportsVideo = false;
+        public bool SupportsPdf = false;
         public bool SupportsTools = false;
+
+        public bool HasAnyInput()
+        {
+            return SupportsImages || SupportsAudio || SupportsVideo || SupportsPdf;
+        }
 
         public Provider Copy()
         {
             return new Provider
             {
                 Id = Id, BaseUrl = BaseUrl, Model = Model, KeySource = KeySource,
-                SupportsImages = SupportsImages, SupportsTools = SupportsTools
+                SupportsImages = SupportsImages, SupportsAudio = SupportsAudio, SupportsVideo = SupportsVideo,
+                SupportsPdf = SupportsPdf, SupportsTools = SupportsTools
             };
         }
 
@@ -104,6 +113,9 @@ namespace ZentraManager
                     Model = Txt(d, "model"),
                     KeySource = Txt(d, "key_source"),
                     SupportsImages = Bool(d, "supports_images", Provider.DefaultImages(id)),
+                    SupportsAudio = Bool(d, "supports_audio", false),
+                    SupportsVideo = Bool(d, "supports_video", false),
+                    SupportsPdf = Bool(d, "supports_pdf", false),
                     SupportsTools = Bool(d, "supports_tools", false)
                 });
             }
@@ -132,12 +144,61 @@ namespace ZentraManager
             return map;
         }
 
-        public static ConfigStore Carregar(string path)
+        // Carrega de forma tolerante a falhas: se o JSON estiver corrompido, tenta
+        // a copia .previous gerada por AtomicWrite, guarda o arquivo invalido como
+        // .corrupt-<data> (nunca apaga o original) e, em ultimo caso, devolve uma
+        // configuracao padrao para o aplicativo ainda abrir. Registra o motivo em
+        // Diagnostics (em memoria; em disco so com logs ligados).
+        public static ConfigStore CreateDefault(string path)
         {
             ConfigStore c = new ConfigStore();
             c.Caminho = path;
             c.DefaultCooldowns();
-            if (!File.Exists(path)) return c;
+            return c;
+        }
+
+        public static ConfigStore Carregar(string path)
+        {
+            if (!File.Exists(path)) return CreateDefault(path);
+            try { return CarregarArquivo(path); }
+            catch (Exception ex)
+            {
+                Diagnostics.Record("config", "load_failed", ex.GetType().Name + ": " + ex.Message);
+                try
+                {
+                    string corrupt = path + ".corrupt-" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                    File.Copy(path, corrupt, true);
+                    Diagnostics.Record("config", "corrupt_backed_up", Path.GetFileName(corrupt));
+                }
+                catch (Exception ex3)
+                {
+                    Diagnostics.Record("config", "corrupt_backup_failed", ex3.GetType().Name);
+                }
+                string previous = path + ".previous";
+                if (File.Exists(previous))
+                {
+                    try
+                    {
+                        ConfigStore recovered = CarregarArquivo(previous);
+                        recovered.Caminho = path;
+                        Diagnostics.Record("config", "recovered_from_previous", "providers.json");
+                        return recovered;
+                    }
+                    catch (Exception ex2)
+                    {
+                        Diagnostics.Record("config", "previous_failed", ex2.GetType().Name + ": " + ex2.Message);
+                    }
+                }
+                ConfigStore safe = CreateDefault(path);
+                return safe;
+            }
+        }
+
+        private static ConfigStore CarregarArquivo(string path)
+        {
+            ConfigStore c = new ConfigStore();
+            c.Caminho = path;
+            c.DefaultCooldowns();
             string text = File.ReadAllText(path, Encoding.UTF8);
             Dictionary<string, object> root = new JavaScriptSerializer().DeserializeObject(text) as Dictionary<string, object>;
             if (root == null) throw new InvalidDataException("providers.json root must be an object");
@@ -201,6 +262,9 @@ namespace ZentraManager
                     sb.Append("\"model\": \"").Append(Esc(p.Model)).Append("\", ");
                     sb.Append("\"key_source\": \"").Append(Esc(p.KeySource)).Append("\", ");
                     sb.Append("\"supports_images\": ").Append(p.SupportsImages ? "true" : "false").Append(", ");
+                    sb.Append("\"supports_audio\": ").Append(p.SupportsAudio ? "true" : "false").Append(", ");
+                    sb.Append("\"supports_video\": ").Append(p.SupportsVideo ? "true" : "false").Append(", ");
+                    sb.Append("\"supports_pdf\": ").Append(p.SupportsPdf ? "true" : "false").Append(", ");
                     sb.Append("\"supports_tools\": ").Append(p.SupportsTools ? "true" : "false").Append(" }");
                     if (i < list.Count - 1) sb.Append(",");
                     sb.Append("\r\n");
@@ -294,7 +358,9 @@ namespace ZentraManager
             if (a.Count != b.Count) return false;
             for (int i = 0; i < a.Count; i++)
                 if (a[i].Id != b[i].Id || a[i].BaseUrl != b[i].BaseUrl || a[i].Model != b[i].Model || a[i].KeySource != b[i].KeySource
-                    || a[i].SupportsImages != b[i].SupportsImages || a[i].SupportsTools != b[i].SupportsTools) return false;
+                    || a[i].SupportsImages != b[i].SupportsImages || a[i].SupportsAudio != b[i].SupportsAudio
+                    || a[i].SupportsVideo != b[i].SupportsVideo || a[i].SupportsPdf != b[i].SupportsPdf
+                    || a[i].SupportsTools != b[i].SupportsTools) return false;
             return true;
         }
     }
