@@ -27,7 +27,7 @@ namespace ZentraManager
     public static class AppInfo
     {
         public const string Nome = "ZENTRA Manager API";
-        public const string Versao = "1.0.0.7";
+        public const string Versao = "1.0.1";
         public const string TermosVersao = "2026-12-15";
         public const string Autor = "Studio SSQ";
         public const string Identificador = "ZENTRA API";
