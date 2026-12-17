@@ -94,6 +94,18 @@ O roteador exige `Authorization: Bearer <token>` em todas as rotas (inclusive `/
 
 O token fica em `%LOCALAPPDATA%\ZENTRA Manager API\data\state\router-token.txt`. O app agora exibe e copia esse token na aba **API / Integração**; não é preciso abrir terminal nem editar arquivos.
 
+### Screenshots
+
+![API / Integração](docs/screenshots/api-integration.png)
+
+![Limites de contexto - aplicar a todos](docs/screenshots/limits.png)
+
+![Cadeias por especialidade + orquestrador](docs/screenshots/chains.png)
+
+![Diagnóstico - 8 etapas](docs/screenshots/diagnosis.png)
+
+![Reparar conexão](docs/screenshots/autorepair.png)
+
 ### Privacidade
 
 - Nenhuma telemetria, nenhum envio automático.

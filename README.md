@@ -94,6 +94,18 @@ The router requires `Authorization: Bearer <token>` on all routes (including `/v
 
 The token is in `%LOCALAPPDATA%\ZENTRA Manager API\data\state\router-token.txt`. The app now displays and copies this token in the **API / Integration** tab; no need to open terminal or edit files.
 
+### Screenshots
+
+![API / Integration tab](docs/screenshots/api-integration.png)
+
+![Context limits - apply to all](docs/screenshots/limits.png)
+
+![Specialty chains + orchestrator](docs/screenshots/chains.png)
+
+![Diagnosis - 8 steps](docs/screenshots/diagnosis.png)
+
+![Repair connection](docs/screenshots/autorepair.png)
+
 ### Privacy
 
 - No telemetry, no automatic sending.
