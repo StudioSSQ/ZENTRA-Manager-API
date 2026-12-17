@@ -58,7 +58,13 @@ namespace ZentraManager
             AddRow(table, 3, I18n.T("model"), modelLine, I18n.T("tip_model"));
             tips.SetToolTip(btnModels, I18n.T("tip_browse_models"));
             txtUrl.Name = "txtUrl"; AddRow(table, 4, I18n.T("api_url"), txtUrl, I18n.T("tip_url"));
-            txtKey.Name = "txtKey"; AddRow(table, 5, I18n.T("api_key"), txtKey, I18n.T("tip_key"));
+            Panel keyLine = new Panel { Dock = DockStyle.Fill, Height = 30, MinimumSize = new Size(0, 30) };
+            txtKey.Name = "txtKey"; txtKey.Dock = DockStyle.Fill; keyLine.Controls.Add(txtKey);
+            CheckBox chkShowKey = new CheckBox { Name = "chkShowProviderKey", Text = I18n.T("api_show_key"), AutoSize = false, Dock = DockStyle.Right, Width = 112, TextAlign = ContentAlignment.MiddleRight };
+            chkShowKey.CheckedChanged += delegate { txtKey.UseSystemPasswordChar = !chkShowKey.Checked; };
+            keyLine.Controls.Add(chkShowKey);
+            AddRow(table, 5, I18n.T("api_key"), keyLine, I18n.T("tip_key"));
+            tips.SetToolTip(chkShowKey, I18n.T("tip_provider_show_key"));
             lblKeyInfo.AutoSize = true; lblKeyInfo.MaximumSize = new Size(510, 0); lblKeyInfo.ForeColor = Ui.Muted;
             table.Controls.Add(new Label(), 0, 6); table.Controls.Add(lblKeyInfo, 1, 6);
 
@@ -327,7 +333,9 @@ namespace ZentraManager
             AddFlagColumn("colModelVideo", I18n.T("model_col_video"), 9);
             AddFlagColumn("colModelPdf", I18n.T("model_col_pdf"), 7);
             AddFlagColumn("colModelTools", I18n.T("model_col_tools"), 12);
-            DataGridViewTextBoxColumn ctxCol = new DataGridViewTextBoxColumn { Name = "colModelContext", HeaderText = I18n.T("model_col_context"), FillWeight = 11 };
+            // Contexto e um numero curto (ex.: 131.072): peso menor para nao
+            // sobrar espaco vazio na coluna. A coluna de nome nao muda.
+            DataGridViewTextBoxColumn ctxCol = new DataGridViewTextBoxColumn { Name = "colModelContext", HeaderText = I18n.T("model_col_context"), FillWeight = 8, MinimumWidth = 70 };
             ctxCol.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns.Add(ctxCol);
             root.Controls.Add(grid, 0, 1);
