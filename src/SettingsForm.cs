@@ -29,6 +29,10 @@ namespace ZentraManager
         private readonly CheckBox chkTaskbar = new ThemedCheckBox();
         private readonly CheckBox chkLogs = new ThemedCheckBox();
         private readonly CheckBox chkUpdates = new ThemedCheckBox();
+        private readonly Button btnAdvancedUpdate = Ui.Button("", false, 380);
+        private readonly Button btnAdvancedCaps = Ui.Button("", false, 430);
+        private bool advancedUpdateOn;
+        private bool advancedCapsOn;
         private readonly CheckBox chkCloseRouter = new ThemedCheckBox();
         private readonly CheckBox chkTray = new ThemedCheckBox();
         private readonly CheckBox chkStartup = new ThemedCheckBox();
@@ -298,23 +302,33 @@ namespace ZentraManager
             table.Controls.Add(lblUpdate, 0, 3); table.SetColumnSpan(lblUpdate, 2);
             btnCheck.Click += delegate { CheckUpdate(); };
 
+            // Modo avancado opcional: botao normal (sem ficar azul preso);
+            // desligado, a atualizacao preserva tudo o que o usuario configurou.
+            // UpdateResyncOpenCode era true por padrao em versoes antigas; so os
+            // resets destrutivos ligam o modo avancado automaticamente.
+            advancedUpdateOn = AppSettings.Current.UpdateResetPreferences || AppSettings.Current.UpdateResetProviders;
+            btnAdvancedUpdate.Name = "btnAdvancedUpdate";
+            btnAdvancedUpdate.Text = I18n.T(advancedUpdateOn ? "updates_advanced_on" : "updates_advanced_off");
+            table.Controls.Add(btnAdvancedUpdate, 0, 4); table.SetColumnSpan(btnAdvancedUpdate, 2);
+            tips.SetToolTip(btnAdvancedUpdate, I18n.T("tip_updates_advanced"));
+
             Label warning = new Label
             {
                 Name = "lblUpdateWarning", Text = I18n.T("updates_warning"), AutoSize = true,
                 MaximumSize = new Size(600, 0), ForeColor = Ui.Warning, Margin = new Padding(0, 12, 0, 8)
             };
-            table.Controls.Add(warning, 0, 4); table.SetColumnSpan(warning, 2);
+            table.Controls.Add(warning, 0, 5); table.SetColumnSpan(warning, 2);
 
             Label scopeTitle = new Label
             {
                 Text = I18n.T("updates_scope_title"), AutoSize = true, ForeColor = Ui.Ink, Margin = new Padding(0, 4, 0, 2)
             };
-            table.Controls.Add(scopeTitle, 0, 5); table.SetColumnSpan(scopeTitle, 2);
+            table.Controls.Add(scopeTitle, 0, 6); table.SetColumnSpan(scopeTitle, 2);
             Label scopeHelp = new Label
             {
                 Text = I18n.T("updates_scope_help"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted
             };
-            table.Controls.Add(scopeHelp, 0, 6); table.SetColumnSpan(scopeHelp, 2);
+            table.Controls.Add(scopeHelp, 0, 7); table.SetColumnSpan(scopeHelp, 2);
 
             gridUpdateScope.Name = "gridUpdateScope";
             gridUpdateScope.Dock = DockStyle.Top; gridUpdateScope.Height = 165;
@@ -340,17 +354,31 @@ namespace ZentraManager
             AddScopeRow("prefs", I18n.T("updates_scope_prefs"), AppSettings.Current.UpdateResetPreferences, I18n.T("updates_scope_prefs_effect"));
             AddScopeRow("providers", I18n.T("updates_scope_providers"), AppSettings.Current.UpdateResetProviders, I18n.T("updates_scope_providers_effect"));
             AddScopeRow("opencode", I18n.T("updates_scope_opencode"), AppSettings.Current.UpdateResyncOpenCode, I18n.T("updates_scope_opencode_effect"));
-            table.Controls.Add(gridUpdateScope, 0, 7); table.SetColumnSpan(gridUpdateScope, 2);
+            table.Controls.Add(gridUpdateScope, 0, 8); table.SetColumnSpan(gridUpdateScope, 2);
 
             Label neverTitle = new Label { Text = I18n.T("updates_never_title"), AutoSize = true, ForeColor = Ui.Ink, Margin = new Padding(0, 4, 0, 2) };
-            table.Controls.Add(neverTitle, 0, 8); table.SetColumnSpan(neverTitle, 2);
+            table.Controls.Add(neverTitle, 0, 9); table.SetColumnSpan(neverTitle, 2);
             Label neverList = new Label { Name = "lblUpdateNever", Text = I18n.T("updates_never_list"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 10) };
-            table.Controls.Add(neverList, 0, 9); table.SetColumnSpan(neverList, 2);
+            table.Controls.Add(neverList, 0, 10); table.SetColumnSpan(neverList, 2);
+            Action updateAdvancedVisibility = delegate
+            {
+                bool on = advancedUpdateOn;
+                warning.Visible = on; scopeTitle.Visible = on; scopeHelp.Visible = on; gridUpdateScope.Visible = on;
+            };
+            btnAdvancedUpdate.Click += delegate
+            {
+                advancedUpdateOn = !advancedUpdateOn;
+                btnAdvancedUpdate.Text = I18n.T(advancedUpdateOn ? "updates_advanced_on" : "updates_advanced_off");
+                updateAdvancedVisibility();
+            };
+            updateAdvancedVisibility();
             tips.SetToolTip(chkUpdates, I18n.T("tip_auto_update"));
             tips.SetToolTip(btnCheck, I18n.T("tip_check_updates"));
             tips.SetToolTip(gridUpdateScope, I18n.T("tip_update_scope"));
             return page;
         }
+
+
 
         private void AddScopeRow(string key, string item, bool allowed, string effect)
         {
@@ -491,6 +519,14 @@ namespace ZentraManager
             tips.SetToolTip(btnSaveLimits, I18n.T("tip_limits_save"));
             Button btnLimitsDefaults = Ui.Button(I18n.T("integration_limits_apply_all"), false, 250); btnLimitsDefaults.Name = "btnLimitsDefaults"; limitsButtons.Controls.Add(btnLimitsDefaults);
             tips.SetToolTip(btnLimitsDefaults, I18n.T("tip_limits_apply_all"));
+            Label lblLimitsAllCtx = new Label { Text = I18n.T("integration_limits_ctx_all"), AutoSize = true, ForeColor = Ui.Ink, Margin = new Padding(12, 6, 4, 0) };
+            limitsButtons.Controls.Add(lblLimitsAllCtx);
+            TextBox txtLimitsAllCtx = Ui.TextBox(false); txtLimitsAllCtx.Name = "txtLimitsAllCtx"; txtLimitsAllCtx.Width = 70; limitsButtons.Controls.Add(txtLimitsAllCtx);
+            Label lblLimitsAllOut = new Label { Text = I18n.T("integration_limits_out_all"), AutoSize = true, ForeColor = Ui.Ink, Margin = new Padding(8, 6, 4, 0) };
+            limitsButtons.Controls.Add(lblLimitsAllOut);
+            TextBox txtLimitsAllOut = Ui.TextBox(false); txtLimitsAllOut.Name = "txtLimitsAllOut"; txtLimitsAllOut.Width = 70; limitsButtons.Controls.Add(txtLimitsAllOut);
+            Button btnLimitsApplyAll = Ui.Button(I18n.T("integration_limits_apply_custom"), false, 150); btnLimitsApplyAll.Name = "btnLimitsApplyAll"; limitsButtons.Controls.Add(btnLimitsApplyAll);
+            tips.SetToolTip(btnLimitsApplyAll, I18n.T("tip_limits_apply_custom"));
             Button btnLimitsExpand = Ui.Button(I18n.T("expand_area"), false, 90); btnLimitsExpand.Name = "btnLimitsExpand"; limitsButtons.Controls.Add(btnLimitsExpand);
             tips.SetToolTip(btnLimitsExpand, I18n.T("tip_expand_area"));
             Label limitsHelp = new Label { Text = I18n.T("integration_limits_help"), AutoSize = true, MaximumSize = new Size(560, 0), ForeColor = Ui.Muted, Margin = new Padding(8, 6, 0, 0) };
@@ -506,6 +542,18 @@ namespace ZentraManager
                     row.Cells["colLimitOutput"].Value = LimitsStore.DefaultOutput;
                 }
             };
+            btnLimitsApplyAll.Click += delegate
+            {
+                limitsGrid.EndEdit();
+                int ctx = 0, outv = 0;
+                int.TryParse(txtLimitsAllCtx.Text.Trim(), out ctx);
+                int.TryParse(txtLimitsAllOut.Text.Trim(), out outv);
+                foreach (DataGridViewRow row in limitsGrid.Rows)
+                {
+                    row.Cells["colLimitContext"].Value = ctx > 0 ? ctx : LimitsStore.DefaultContext;
+                    row.Cells["colLimitOutput"].Value = outv > 0 ? outv : LimitsStore.DefaultOutput;
+                }
+            };
             btnLimitsExpand.Click += delegate
             {
                 bool expanded = limitsBox.Height > 300;
@@ -517,7 +565,6 @@ namespace ZentraManager
             TableLayoutPanel capsTable = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
             capsTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             capsTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            capsBox.Controls.Add(capsTable);
             DataGridView capsGrid = new DataGridView();
             capsGrid.Name = "gridCapabilities";
             capsGrid.Dock = DockStyle.Fill;
@@ -558,6 +605,24 @@ namespace ZentraManager
             capsButtons.Controls.Add(capsHelp);
             capsTable.Controls.Add(capsButtons, 0, 1);
             table.Controls.Add(capsBox, 0, 12);
+            // Opcional e avancado: por padrao o ZENTRA detecta as capacidades pelo
+            // nome do modelo. A grade so aparece se o usuario quiser corrigir.
+            // Botao normal: pisca ao clicar e volta a cor normal, nao fica azul preso.
+            btnAdvancedCaps.Name = "btnAdvancedCaps";
+            btnAdvancedCaps.Text = I18n.T(advancedCapsOn ? "caps_advanced_on" : "caps_advanced_off");
+            capsBox.Controls.Add(capsTable);
+            capsBox.Controls.Add(btnAdvancedCaps);
+            capsTable.Visible = advancedCapsOn;
+            capsBox.Height = advancedCapsOn ? 300 : 78;
+            btnAdvancedCaps.Click += delegate
+            {
+                advancedCapsOn = !advancedCapsOn;
+                btnAdvancedCaps.Text = I18n.T(advancedCapsOn ? "caps_advanced_on" : "caps_advanced_off");
+                capsTable.Visible = advancedCapsOn;
+                capsBox.Height = advancedCapsOn ? 300 : 78;
+                btnCapsExpand.Text = I18n.T("expand_area");
+            };
+            tips.SetToolTip(btnAdvancedCaps, I18n.T("tip_caps_advanced"));
             btnCapsExpand.Click += delegate
             {
                 bool expanded = capsBox.Height > 300;
@@ -1252,9 +1317,11 @@ namespace ZentraManager
                 AppSettings.Current.Language = (Idioma)cboLanguage.SelectedIndex;
                 AppSettings.Current.LogsEnabled = chkLogs.Checked;
                 AppSettings.Current.AutoUpdate = chkUpdates.Checked;
-                AppSettings.Current.UpdateResetPreferences = ScopeAllowed("prefs", AppSettings.Current.UpdateResetPreferences);
-                AppSettings.Current.UpdateResetProviders = ScopeAllowed("providers", AppSettings.Current.UpdateResetProviders);
-                AppSettings.Current.UpdateResyncOpenCode = ScopeAllowed("opencode", AppSettings.Current.UpdateResyncOpenCode);
+                // Sem o modo avancado ligado, a atualizacao preserva tudo.
+                bool advanced = advancedUpdateOn;
+                AppSettings.Current.UpdateResetPreferences = advanced && ScopeAllowed("prefs", false);
+                AppSettings.Current.UpdateResetProviders = advanced && ScopeAllowed("providers", false);
+                AppSettings.Current.UpdateResyncOpenCode = advanced && ScopeAllowed("opencode", false);
                 AppSettings.Current.DesktopShortcut = chkDesktop.Checked;
                 AppSettings.Current.TaskbarShortcut = chkTaskbar.Checked;
                 AppSettings.Current.CloseRouterOnExit = chkCloseRouter.Checked;

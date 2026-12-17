@@ -118,6 +118,7 @@ namespace ZentraManager
             Add("tip_browse_models", "Baixa o catálogo do provedor usando sua credencial e abre uma lista pesquisável.", "Downloads the provider catalog using your credential and opens a searchable list.");
             Add("tip_url", "Endereço compatível com OpenAI, normalmente terminado em /chat/completions. Variáveis de ambiente são permitidas.", "OpenAI-compatible address, usually ending in /chat/completions. Environment variables are supported.");
             Add("tip_key", "Credencial da sua conta. Fica na variável de ambiente do usuário, nunca no JSON nem nos logs. Ao editar, a chave atual aparece mascarada; altere o campo somente para trocar por uma nova.", "Your account credential. It is stored in a user environment variable, never in JSON or logs. When editing, the current key appears masked; change the field only to replace it with a new one.");
+            Add("tip_provider_show_key", "Mostra ou esconde a chave digitada neste formulário.", "Shows or hides the key typed in this form.");
             Add("tip_provider_save", "Confirma este formulário. Depois use Salvar na janela principal.", "Confirms this form. Then use Save in the main window.");
             Add("key_saved_env", "Chave disponível em {0}. Ao salvar sem alterá-la, ela não será regravada.", "Key available in {0}. Saving without changing it will not rewrite it.");
             Add("key_kilo_login", "Usa o login do Kilo já existente no PC; não precisa colar chave.", "Uses the existing Kilo login on this PC; no key paste is needed.");
@@ -358,6 +359,12 @@ namespace ZentraManager
             Add("integration_limits_saved", "Limites salvos.", "Limits saved.");
             Add("integration_limits_synced", "OpenCode atualizado ({0} modelos).", "OpenCode updated ({0} models).");
             Add("integration_limits_exceeds", "O valor excede o limite real do provedor ({0} tokens).", "The value exceeds the provider's real limit ({0} tokens).");
+            Add("integration_limits_ctx_all", "Contexto (todos):", "Context (all):");
+            Add("integration_limits_out_all", "Saída (todos):", "Output (all):");
+            Add("integration_limits_apply_custom", "Aplicar a todos", "Apply to all");
+            Add("tip_limits_apply_custom", "Preenche todas as linhas com os valores digitados acima.", "Fills every row with the values typed above.");
+            Add("caps_advanced_on", "Capacidades manuais: ligado", "Manual capabilities: on");
+            Add("caps_advanced_off", "Configurar capacidades manualmente (avançado)", "Configure capabilities manually (advanced)");
             Add("show_tooltips", "Mostrar dicas ao passar o mouse", "Show hover tips");
             Add("col_capabilities", "Capacidades", "Capabilities");
             Add("cap_text", "Texto", "Text");
@@ -404,6 +411,8 @@ namespace ZentraManager
             Add("model_caps_source_estimated", "estimado pelo nome; confirme no painel do provedor", "estimated from the name; confirm in the provider panel");
             Add("model_chosen_caps", "Modelo escolhido: {0} — compatível com: {1}. As caixas de capacidade foram ajustadas.", "Selected model: {0} — compatible with: {1}. The capability boxes were updated.");
             Add("model_no_selection", "Escolha um modelo na tabela.", "Choose a model in the table.");
+            Add("updates_advanced_toggle", "Modo avançado de atualização", "Advanced update mode");
+            Add("tip_updates_advanced", "Desligado: a atualização preserva todas as suas configurações. Ligado: você escolhe o que pode ser redefinido.", "Off: the update preserves all your settings. On: you choose what may be reset.");
             Add("updates_scope_title", "O que a atualização pode alterar no seu ZENTRA", "What the update may change in your ZENTRA");
             Add("updates_scope_help", "Marque somente o que você aceita que a atualização modifique. O que ficar desmarcado é preservado; o programa e o roteador são sempre substituídos.", "Check only what you allow the update to change. Unchecked items are preserved; the program and router are always replaced.");
             Add("updates_warning", "Atenção: a atualização pode restaurar padrões de fábrica nos itens marcados e você pode perder configurações antigas. Revise a tabela antes de atualizar; você pode desmarcar itens ou optar por não atualizar agora.", "Warning: the update may restore factory defaults on checked items and you may lose old settings. Review the table before updating; you can uncheck items or choose not to update now.");
@@ -473,7 +482,9 @@ namespace ZentraManager
             Add("integration_caps_title", "Capacidades por modelo (imagem, áudio, vídeo, PDF, ferramentas)", "Capabilities per model (image, audio, video, PDF, tools)");
             Add("integration_caps_save", "Salvar capacidades", "Save capabilities");
             Add("integration_caps_saved", "Capacidades salvas.", "Capabilities saved.");
-            Add("integration_caps_help", "Marque o que cada modelo aceita. O ZENTRA usa isso no roteador e no opencode.json; quando ainda não há marcação salva, as capacidades são estimadas pelo nome do modelo.", "Check what each model accepts. ZENTRA uses this in the router and in opencode.json; when nothing is saved yet, capabilities are estimated from the model name.");
+            Add("integration_caps_help", "O ZENTRA detecta as capacidades pelo nome do modelo e usa isso no roteador e no opencode.json. Esta grade é só para corrigir manualmente quando o painel do provedor informar diferente. Ela não troca o modelo: para mudar de modelo, use Editar provedor.", "ZENTRA detects capabilities from the model name and uses them in the router and opencode.json. This grid is only to correct them manually when the provider panel says otherwise. It does not change the model: to change models, use Edit provider.");
+            Add("caps_advanced_toggle", "Configurar capacidades manualmente (avançado)", "Configure capabilities manually (advanced)");
+            Add("tip_caps_advanced", "As capacidades são detectadas automaticamente pelo nome do modelo. Ligue só se precisar corrigir o que o provedor informa; isso não altera o modelo escolhido.", "Capabilities are detected automatically from the model name. Turn on only if you need to correct what the provider reports; this does not change the selected model.");
             Add("tip_caps_grid", "Marque as capacidades de cada modelo. As colunas de provedor e modelo são somente leitura.", "Check each model's capabilities. Provider and model columns are read-only.");
             Add("tip_caps_save", "Grava capabilities.json, atualiza providers.json e sincroniza o opencode.json quando ele existir.", "Saves capabilities.json, updates providers.json and syncs opencode.json when present.");
             Add("integration_limits_apply_all", "Aplicar padrão (200.000 / 32.768) em todos", "Apply default (200,000 / 32,768) to all");

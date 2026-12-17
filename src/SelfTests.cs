@@ -171,17 +171,38 @@ namespace ZentraManager
             c.Cadeias["code"] = new List<string>(new string[] { "groq", "gemini" });
             using (SettingsForm f = new SettingsForm(c))
             {
+                // A propriedade Visible so reflete o estado real depois que o
+                // formulario existe como janela; mostra sem roubar a tela.
+                f.ShowInTaskbar = false; f.Opacity = 0; f.Show();
+                TabControl tabs = f.Controls.Find("tabsSettings", true)[0] as TabControl;
+                tabs.SelectedTab = tabs.TabPages["tabSettingsUpdates"];
                 DataGridView scope = f.Controls.Find("gridUpdateScope", true)[0] as DataGridView;
                 Check("settings_update_scope_grid", scope != null && scope.Rows.Count == 4 && scope.Rows[0].Cells[1].Value is bool, "update scope grid builds with boolean cells");
+
+                Button advancedUpdate = f.Controls.Find("btnAdvancedUpdate", true)[0] as Button;
+                bool updateHiddenByDefault = advancedUpdate != null && !scope.Visible;
+                MethodInfo onClickUpdate = typeof(Button).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic);
+                onClickUpdate.Invoke(advancedUpdate, new object[] { EventArgs.Empty });
+                bool updateVisibleWhenOn = scope.Visible;
+                onClickUpdate.Invoke(advancedUpdate, new object[] { EventArgs.Empty });
+                Check("settings_advanced_update_toggle", updateHiddenByDefault && updateVisibleWhenOn && !scope.Visible, "advanced update options hidden by default and shown only when enabled");
 
                 DataGridView limits = f.Controls.Find("gridLimits", true)[0] as DataGridView;
                 Check("settings_limits_grid", limits != null && limits.Columns["colLimitModel"] != null && limits.Columns["colLimitModel"].ReadOnly
                     && limits.Columns["colLimitContext"] != null && limits.Columns["colLimitOutput"] != null, "limits grid with read-only model column");
 
+                tabs.SelectedTab = tabs.TabPages["tabSettingsApi"];
                 DataGridView caps = f.Controls.Find("gridCapabilities", true)[0] as DataGridView;
-                Check("settings_capabilities_grid", caps != null && caps.Columns["colCapProvider"] != null && caps.Columns["colCapProvider"].ReadOnly
+                Button advancedCaps = f.Controls.Find("btnAdvancedCaps", true)[0] as Button;
+                bool capsHiddenByDefault = advancedCaps != null && !caps.Visible;
+                MethodInfo onClickCaps = typeof(Button).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic);
+                onClickCaps.Invoke(advancedCaps, new object[] { EventArgs.Empty });
+                bool capsVisibleWhenOn = caps.Visible;
+                onClickCaps.Invoke(advancedCaps, new object[] { EventArgs.Empty });
+                Check("settings_capabilities_advanced", capsHiddenByDefault && capsVisibleWhenOn && !caps.Visible
+                    && caps != null && caps.Columns["colCapProvider"] != null && caps.Columns["colCapProvider"].ReadOnly
                     && caps.Columns["colCapModel"] != null && caps.Columns["colCapModel"].ReadOnly
-                    && caps.Columns["colCapImages"] != null && caps.Columns["colCapTools"] != null, "capabilities grid with read-only provider/model columns");
+                    && caps.Columns["colCapImages"] != null && caps.Columns["colCapTools"] != null, "capabilities grid is advanced/optional with read-only provider/model columns");
 
                 ListBox chains = f.Controls.Find("lstChains", true)[0] as ListBox;
                 TextBox name = f.Controls.Find("txtChainName", true)[0] as TextBox;
@@ -195,7 +216,8 @@ namespace ZentraManager
                     "new chain clears previous chain selection, name and checks");
 
                 bool expandOk = f.Controls.Find("btnLimitsExpand", true).Length == 1 && f.Controls.Find("btnCapsExpand", true).Length == 1
-                    && f.Controls.Find("btnChainsExpand", true).Length == 1 && f.Controls.Find("btnLimitsDefaults", true).Length == 1;
+                    && f.Controls.Find("btnChainsExpand", true).Length == 1 && f.Controls.Find("btnLimitsDefaults", true).Length == 1
+                    && f.Controls.Find("btnLimitsApplyAll", true).Length == 1 && f.Controls.Find("btnAdvancedCaps", true).Length == 1;
                 Check("settings_expand_and_defaults_buttons", expandOk, "expand and default buttons present for limits, capabilities and chains");
             }
         }
@@ -223,6 +245,11 @@ namespace ZentraManager
                     MethodInfo method = typeof(ProviderForm).GetMethod("BuildProvider", BindingFlags.Instance | BindingFlags.NonPublic);
                     Provider same = (Provider)method.Invoke(form, null);
                     Check("edit_key_prefilled_masked", prefilled, "existing key loaded in masked key field");
+                    CheckBox showKey = form.Controls.Find("chkShowProviderKey", true)[0] as CheckBox;
+                    showKey.Checked = true;
+                    bool shown = !keyBox.UseSystemPasswordChar && keyBox.Text == "ztest-secret-123";
+                    showKey.Checked = false;
+                    Check("edit_key_show_toggle", shown && keyBox.UseSystemPasswordChar, "show/hide key toggle reveals the typed key and masks it again");
                     Check("edit_key_unchanged_preserves_source", same.KeySource == "env:" + envName && string.IsNullOrEmpty(form.ChaveNova), "confirmation without edits keeps the current credential");
                     keyBox.Text = "ztest-secret-456";
                     Provider changed = (Provider)method.Invoke(form, null);

@@ -117,7 +117,9 @@ namespace ZentraManager
         // de Atualizacoes mostra o aviso e o que nunca e' alterado.
         public bool UpdateResetPreferences = false;
         public bool UpdateResetProviders = false;
-        public bool UpdateResyncOpenCode = true;
+        // Padrao: a atualizacao preserva tudo. O resync do OpenCode so acontece
+        // quando o usuario liga o modo avancado e marca esse item.
+        public bool UpdateResyncOpenCode = false;
         public string TermsAcceptedVersion = "";
         public string DataFolder = "";
         public bool DesktopShortcut = false;

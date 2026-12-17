@@ -154,7 +154,14 @@ namespace ZentraManager
 
         private void AddColumn(string title, int width)
         {
-            DataGridViewTextBoxColumn c = new DataGridViewTextBoxColumn { HeaderText = title, Width = width, SortMode = DataGridViewColumnSortMode.NotSortable, ReadOnly = true };
+            // A grade usa AutoSizeColumnsMode.Fill: sem FillWeight proporcional,
+            // todas as colunas ficam com a mesma largura e a coluna do numero
+            // (que so tem 1 ou 2 digitos) fica enorme.
+            DataGridViewTextBoxColumn c = new DataGridViewTextBoxColumn
+            {
+                HeaderText = title, Width = width, FillWeight = width,
+                SortMode = DataGridViewColumnSortMode.NotSortable, ReadOnly = true
+            };
             grid.Columns.Add(c);
         }
 
