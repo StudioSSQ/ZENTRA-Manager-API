@@ -112,6 +112,12 @@ namespace ZentraManager
         public Idioma Language = Idioma.Portugues;
         public bool LogsEnabled = false; // padrao de fabrica obrigatorio: desligado
         public bool AutoUpdate = true;
+        // Escopo permitido para a atualizacao modificar o ZENTRA do usuario.
+        // Programa/roteador e' sempre substituido; os demais sao opt-in e a tela
+        // de Atualizacoes mostra o aviso e o que nunca e' alterado.
+        public bool UpdateResetPreferences = false;
+        public bool UpdateResetProviders = false;
+        public bool UpdateResyncOpenCode = true;
         public string TermsAcceptedVersion = "";
         public string DataFolder = "";
         public bool DesktopShortcut = false;
@@ -142,6 +148,9 @@ namespace ZentraManager
                             s.LogsEnabled = Convert.ToString(d["logs_enabled"]).Equals("true", StringComparison.OrdinalIgnoreCase);
                         if (d.ContainsKey("auto_update"))
                             s.AutoUpdate = !Convert.ToString(d["auto_update"]).Equals("false", StringComparison.OrdinalIgnoreCase);
+                        if (d.ContainsKey("update_reset_preferences")) s.UpdateResetPreferences = Bool(d["update_reset_preferences"]);
+                        if (d.ContainsKey("update_reset_providers")) s.UpdateResetProviders = Bool(d["update_reset_providers"]);
+                        if (d.ContainsKey("update_resync_opencode")) s.UpdateResyncOpenCode = Bool(d["update_resync_opencode"]);
                         if (d.ContainsKey("terms_version")) s.TermsAcceptedVersion = Convert.ToString(d["terms_version"]);
                         if (d.ContainsKey("data_folder")) s.DataFolder = Convert.ToString(d["data_folder"]);
                         if (d.ContainsKey("desktop_shortcut")) s.DesktopShortcut = Bool(d["desktop_shortcut"]);
@@ -188,6 +197,9 @@ namespace ZentraManager
             d["language"] = Language == Idioma.Ingles ? "en" : "pt-BR";
             d["logs_enabled"] = LogsEnabled;
             d["auto_update"] = AutoUpdate;
+            d["update_reset_preferences"] = UpdateResetPreferences;
+            d["update_reset_providers"] = UpdateResetProviders;
+            d["update_resync_opencode"] = UpdateResyncOpenCode;
             d["terms_version"] = TermsAcceptedVersion ?? "";
             d["data_folder"] = string.IsNullOrWhiteSpace(DataFolder) ? AppPaths.DefaultDataFolder : DataFolder;
             d["desktop_shortcut"] = DesktopShortcut;

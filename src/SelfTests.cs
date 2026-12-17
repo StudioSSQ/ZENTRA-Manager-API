@@ -38,6 +38,8 @@ namespace ZentraManager
                 TestOpenCodeSync();
                 TestOpenCodeAdapter();
                 TestCapabilitiesChains();
+                TestModelCapabilities();
+                TestUpdateScopeAndRecovery();
                 TestUpdatePreservation();
                 TestBridge();
                 TestRouterAutomation();
@@ -335,13 +337,142 @@ namespace ZentraManager
                 Dictionary<string, object> mGemini = models != null && models.ContainsKey("gemini") ? models["gemini"] as Dictionary<string, object> : null;
                 Check("opencode_modalities", r.Ok && mGemini != null && mGroq != null && HasModality(mGemini, "image") && HasModality(mAuto, "image") && !HasModality(mGroq, "image") && HasModality(mGroq, "text"), "image only on models marked image-capable; auto inherits when any provider supports images");
                 Check("opencode_attachment_flag", mGemini != null && mGroq != null && Convert.ToBoolean(mGemini["attachment"]) && !Convert.ToBoolean(mGroq["attachment"]), "attachment flag matches image capability");
-                Check("opencode_tool_call_flag", mGroq != null && mGroq.ContainsKey("tool_call") && Convert.ToBoolean(mGroq["tool_call"]) && mGemini != null && !mGemini.ContainsKey("tool_call"), "tool_call only on providers marked with tools");
+                Check("opencode_tool_call_flag", mGroq != null && mGroq.ContainsKey("tool_call") && Convert.ToBoolean(mGroq["tool_call"]) && mGemini != null && mGemini.ContainsKey("tool_call") && !Convert.ToBoolean(mGemini["tool_call"]), "tool_call written explicitly as boolean (true when tools enabled, false otherwise)");
+                string nameGemini = mGemini != null && mGemini.ContainsKey("name") ? Convert.ToString(mGemini["name"]) : "";
+                string nameGroq = mGroq != null && mGroq.ContainsKey("name") ? Convert.ToString(mGroq["name"]) : "";
+                string nameAuto = mAuto != null && mAuto.ContainsKey("name") ? Convert.ToString(mAuto["name"]) : "";
+                Check("opencode_name_capabilities", nameGemini.IndexOf(I18n.T("cap_image"), StringComparison.Ordinal) >= 0 && nameGroq.IndexOf(I18n.T("cap_tools"), StringComparison.Ordinal) >= 0 && nameGroq.IndexOf(I18n.T("cap_image"), StringComparison.Ordinal) < 0 && nameAuto.IndexOf(I18n.T("cap_image"), StringComparison.Ordinal) >= 0 && nameAuto.IndexOf(I18n.T("cap_tools"), StringComparison.Ordinal) >= 0, "model display names include visible capabilities: " + nameAuto + " | " + nameGemini + " | " + nameGroq);
                 Dictionary<string, object> lim = mGemini != null && mGemini.ContainsKey("limit") ? mGemini["limit"] as Dictionary<string, object> : null;
                 Check("opencode_limit_model", lim != null && Convert.ToInt32(lim["context"]) == 131072 && Convert.ToInt32(lim["output"]) == 65536 && mGroq != null && !mGroq.ContainsKey("limit"), "limit written only on the configured model");
             }
             finally
             {
                 try { if (File.Exists(LimitsStore.FilePath)) File.Delete(LimitsStore.FilePath); } catch { }
+                try { Directory.Delete(root, true); } catch { }
+            }
+        }
+
+        private static ModelItem FindModel(ListaModelos list, string id)
+        {
+            foreach (ModelItem m in list.Itens) if (string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)) return m;
+            return null;
+        }
+
+        private static void TestModelCapabilities()
+        {
+            Idioma oldLang = AppSettings.Current.Language;
+            AppSettings.Current.Language = Idioma.Portugues;
+            try
+            {
+                // Formato OpenRouter/OpenAI-compativel: architecture + supported_parameters + contexto
+                string openrouter = "{\"data\":[" +
+                    "{\"id\":\"acme/vision-x\",\"name\":\"Vision X\",\"architecture\":{\"input_modalities\":[\"text\",\"image\"],\"output_modalities\":[\"text\"]},\"supported_parameters\":[\"tools\",\"temperature\"],\"context_length\":131072,\"top_provider\":{\"max_completion_tokens\":8192}}," +
+                    "{\"id\":\"acme/text-only\",\"architecture\":{\"input_modalities\":[\"text\"]},\"supported_parameters\":[\"temperature\"],\"context_length\":4096}," +
+                    "{\"id\":\"acme/embedder\",\"architecture\":{\"input_modalities\":[\"text\",\"image\"]}}]}";
+                ListaModelos r = Modelos.ParseCatalog(openrouter);
+                ModelItem vx = FindModel(r, "acme/vision-x");
+                ModelItem tx = FindModel(r, "acme/text-only");
+                Check("models_parse_filters_and_count", r.Itens.Count == 2 && vx != null && tx != null, "embeddings excluded; count=" + r.Itens.Count);
+                Check("models_parse_openrouter_metadata", vx != null && tx != null && vx.SupportsImages && vx.SupportsTools && !vx.SupportsAudio && !vx.SupportsVideo && !vx.SupportsPdf && vx.ContextLength == 131072 && vx.OutputLength == 8192 && tx != null && !tx.SupportsImages && !tx.SupportsTools && tx.ContextLength == 4096 && !tx.Estimated, "architecture and supported_parameters drive capabilities and limits");
+                Check("models_caps_text", vx != null && vx.CapabilityList().Contains("Imagem") && vx.CapabilityList().Contains("Ferramentas") && !vx.CapabilityList().Contains("Áudio"), "capability list text: " + (vx != null ? vx.CapabilityList() : ""));
+
+                // Formato Gemini (models/...) com limites e modalidade declarada
+                string gemini = "{\"models\":[" +
+                    "{\"name\":\"models/gemini-2.5-pro\",\"displayName\":\"Gemini 2.5 Pro\",\"supportedGenerationMethods\":[\"generateContent\"],\"inputTokenLimit\":1048576,\"outputTokenLimit\":65536,\"modalities\":{\"input\":[\"text\",\"image\"]}}," +
+                    "{\"name\":\"models/embedding-001\",\"supportedGenerationMethods\":[\"embedContent\"]}]}";
+                ListaModelos g = Modelos.ParseCatalog(gemini);
+                ModelItem gm = FindModel(g, "gemini-2.5-pro");
+                Check("models_parse_gemini", g.Itens.Count == 1 && gm != null && gm.Name == "Gemini 2.5 Pro" && gm.SupportsImages && gm.ContextLength == 1048576 && gm.OutputLength == 65536, "gemini name normalized, displayName and token limits read");
+
+                // Formato Cloudflare (result) com capabilities booleanas
+                string cloudflare = "{\"result\":[{\"id\":\"@cf/meta/llama-3.2-11b-vision-instruct\",\"capabilities\":{\"vision\":true,\"tools\":false},\"context_window\":131072}]}";
+                ListaModelos c = Modelos.ParseCatalog(cloudflare);
+                ModelItem cf = FindModel(c, "@cf/meta/llama-3.2-11b-vision-instruct");
+                Check("models_parse_cloudflare_caps", cf != null && cf.SupportsImages && !cf.SupportsTools && cf.ContextLength == 131072, "capabilities object read for vision and tools");
+
+                // Sem metadados: heuristica pelo nome, marcada como estimada
+                string bare = "{\"data\":[{\"id\":\"acme/llava-1.5-7b\"},{\"id\":\"acme/plain-model\"}]}";
+                ListaModelos b = Modelos.ParseCatalog(bare);
+                ModelItem llava = FindModel(b, "acme/llava-1.5-7b");
+                ModelItem plain = FindModel(b, "acme/plain-model");
+                Check("models_heuristic_estimated", llava != null && plain != null && llava.SupportsImages && llava.Estimated && !plain.SupportsImages && !plain.SupportsTools && plain.Estimated, "unknown catalog metadata falls back to name heuristics and is flagged as estimated");
+            }
+            finally { AppSettings.Current.Language = oldLang; }
+        }
+
+        private static void TestUpdateScopeAndRecovery()
+        {
+            string root = Path.Combine(AppPaths.Root, "update-scope-test");
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            Directory.CreateDirectory(root);
+            Idioma oldLang = AppSettings.Current.Language;
+            AppSettings old = AppSettings.Current;
+            string oldProvidersPath = AppPaths.ProvidersFile;
+            string providersBackupText = File.Exists(oldProvidersPath) ? File.ReadAllText(oldProvidersPath, Encoding.UTF8) : null;
+            try
+            {
+                AppSettings.Current.Language = Idioma.Portugues;
+                AppSettings.Current.UpdateResetPreferences = true;
+                AppSettings.Current.UpdateResetProviders = false;
+                AppSettings.Current.UpdateResyncOpenCode = false;
+                AppSettings.Current.Save();
+                AppSettings loaded = AppSettings.Load();
+                Check("update_scope_roundtrip", loaded.UpdateResetPreferences && !loaded.UpdateResetProviders && !loaded.UpdateResyncOpenCode, "update scope flags persisted in settings.json");
+                Check("update_scope_destructive_flag", UpdateManager.HasDestructiveScope(), "destructive scope detected when reset preferences is on");
+                string confirm = UpdateManager.BuildConfirmText("1.0.0.99");
+                Check("update_confirm_scope_text", confirm.Contains("1.0.0.99") && confirm.Contains(I18n.T("updates_scope_prefs")) && confirm.Contains("restaura os padrões de fábrica") && confirm.Contains(I18n.T("updates_scope_providers")) && confirm.Contains(I18n.T("updates_scope_keep")) && I18n.T("updates_warning").Contains("perder configurações antigas"), "confirmation lists what changes, what is preserved and warning text");
+                loaded.UpdateResetPreferences = false;
+                loaded.UpdateResetProviders = false;
+                loaded.UpdateResyncOpenCode = true;
+                loaded.Save();
+                Check("update_scope_non_destructive", !UpdateManager.HasDestructiveScope(), "no destructive scope when only program + opencode resync are enabled");
+
+                // Reset de preferencias com backup e preservacao de termos/dados
+                AppSettings before = AppSettings.Current;
+                before.TermsAcceptedVersion = "9.9";
+                before.DataFolder = Path.Combine(root, "data-keep");
+                before.Theme = TemaApp.Claro;
+                before.LogsEnabled = true;
+                before.Save();
+                string prefsBak = UpdateManager.ApplyPreferencesReset();
+                AppSettings afterReset = AppSettings.Load();
+                Check("update_prefs_reset_backup", prefsBak.Length > 0 && File.Exists(prefsBak) && File.ReadAllText(prefsBak, Encoding.UTF8).Contains("data-keep"), "settings.json backup created before reset");
+                Check("update_prefs_reset_defaults_keep_terms", !afterReset.LogsEnabled && afterReset.Theme == TemaApp.Escuro && afterReset.AutoUpdate && !afterReset.UpdateResetPreferences && !afterReset.UpdateResetProviders && afterReset.TermsAcceptedVersion == "9.9" && afterReset.DataFolder == Path.Combine(root, "data-keep"), "preferences restored to factory defaults; accepted terms and data folder preserved");
+
+                // Reset de provedores com backup e configuracao de fabrica (usa a pasta de dados atual)
+                string providersPath = AppPaths.ProvidersFile;
+                string previousProviders = File.Exists(providersPath) ? File.ReadAllText(providersPath, Encoding.UTF8) : null;
+                Directory.CreateDirectory(Path.GetDirectoryName(providersPath));
+                File.WriteAllText(providersPath, "{\"port\":9999,\"chain\":[],\"disabled\":[],\"cooldown_seconds\":{},\"request_timeout_seconds\":60,\"chains\":{}}", new UTF8Encoding(false));
+                string provBak = UpdateManager.ApplyProvidersReset();
+                ConfigStore factory = ConfigStore.Carregar(providersPath);
+                Check("update_providers_reset_backup", provBak.Length > 0 && File.Exists(provBak) && File.ReadAllText(provBak, Encoding.UTF8).Contains("9999"), "providers.json backup created before reset; bak=" + provBak);
+                Check("update_providers_reset_factory", factory.Porta == 8765 && factory.Cadeia.Count == 0, "providers.json restored to factory defaults");
+                if (previousProviders != null) File.WriteAllText(providersPath, previousProviders, new UTF8Encoding(false));
+
+                // Recuperacao de providers.json corrompido via .previous e copia .corrupt-*
+                string corruptPath = Path.Combine(root, "providers.json");
+                string goodPrevious = "{\"port\":8899,\"chain\":[{\"id\":\"gemini\",\"base_url\":\"https://x/v1/chat/completions\",\"model\":\"m\",\"key_source\":\"env:G\"}],\"disabled\":[],\"cooldown_seconds\":{},\"request_timeout_seconds\":90,\"chains\":{}}";
+                File.WriteAllText(corruptPath + ".previous", goodPrevious, new UTF8Encoding(false));
+                File.WriteAllText(corruptPath, "{ isto nao e json", new UTF8Encoding(false));
+                ConfigStore recovered = ConfigStore.Carregar(corruptPath);
+                string[] corruptCopies = Directory.GetFiles(root, "providers.json.corrupt-*");
+                Check("config_recovers_from_previous", recovered.Porta == 8899 && recovered.Cadeia.Count == 1 && recovered.Cadeia[0].Id == "gemini", "corrupted providers.json recovered from .previous");
+                Check("config_corrupt_copy_kept", corruptCopies.Length >= 1, "corrupted file preserved as .corrupt-<timestamp>; count=" + corruptCopies.Length);
+
+                // Sem .previous: nao apaga o arquivo invalido e devolve padrao seguro
+                string lonely = Path.Combine(root, "lonely", "providers.json");
+                Directory.CreateDirectory(Path.GetDirectoryName(lonely));
+                File.WriteAllText(lonely, "{ quebrado", new UTF8Encoding(false));
+                ConfigStore safe = ConfigStore.Carregar(lonely);
+                Check("config_corrupt_without_previous_safe", safe.Porta == 8765 && safe.Cadeia.Count == 0 && File.Exists(lonely) && File.ReadAllText(lonely, Encoding.UTF8) == "{ quebrado", "no .previous: safe defaults returned and invalid file left untouched");
+            }
+            finally
+            {
+                AppSettings.Current = old;
+                old.Language = oldLang;
+                try { old.Save(); } catch { }
+                if (providersBackupText != null) { try { File.WriteAllText(oldProvidersPath, providersBackupText, new UTF8Encoding(false)); } catch { } }
                 try { Directory.Delete(root, true); } catch { }
             }
         }

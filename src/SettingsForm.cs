@@ -32,6 +32,7 @@ namespace ZentraManager
         private readonly CheckBox chkShowTooltips = new ThemedCheckBox();
         private readonly Label lblUpdate = new Label();
         private readonly Button btnCheck = Ui.Button(I18n.T("check_now"), false, 150);
+        private readonly DataGridView gridUpdateScope = new DataGridView();
         private readonly TextBox txtApiUrl = Ui.TextBox(false);
         private readonly TextBox txtApiToken = Ui.TextBox(false);
         private readonly CheckBox chkShowToken = new ThemedCheckBox();
@@ -254,8 +255,13 @@ namespace ZentraManager
 
         private TabPage UpdatesTab()
         {
-            TabPage page = new TabPage(I18n.T("settings_updates")); page.BackColor = Ui.Background; page.Padding = new Padding(18);
+            TabPage page = new TabPage(I18n.T("settings_updates")); page.Name = "tabSettingsUpdates";
+            page.BackColor = Ui.Background; page.Padding = new Padding(18); page.AutoScroll = true;
             TableLayoutPanel table = BaseTable(page);
+            table.ColumnCount = 2;
+            table.ColumnStyles.Clear();
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             chkUpdates.Name = "chkAutoUpdate"; chkUpdates.Text = I18n.T("auto_update"); chkUpdates.AutoSize = true; chkUpdates.Checked = AppSettings.Current.AutoUpdate;
             table.Controls.Add(chkUpdates, 0, 0); table.SetColumnSpan(chkUpdates, 2);
             Label help = new Label { Text = I18n.T("updates_help"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted };
@@ -265,7 +271,77 @@ namespace ZentraManager
             lblUpdate.Text = string.IsNullOrEmpty(UpdateManager.ManifestUrl()) ? I18n.T("update_not_configured") : "";
             table.Controls.Add(lblUpdate, 0, 3); table.SetColumnSpan(lblUpdate, 2);
             btnCheck.Click += delegate { CheckUpdate(); };
+
+            Label warning = new Label
+            {
+                Name = "lblUpdateWarning", Text = I18n.T("updates_warning"), AutoSize = true,
+                MaximumSize = new Size(600, 0), ForeColor = Ui.Warning, Margin = new Padding(0, 12, 0, 8)
+            };
+            table.Controls.Add(warning, 0, 4); table.SetColumnSpan(warning, 2);
+
+            Label scopeTitle = new Label
+            {
+                Text = I18n.T("updates_scope_title"), AutoSize = true, ForeColor = Ui.Ink, Margin = new Padding(0, 4, 0, 2)
+            };
+            table.Controls.Add(scopeTitle, 0, 5); table.SetColumnSpan(scopeTitle, 2);
+            Label scopeHelp = new Label
+            {
+                Text = I18n.T("updates_scope_help"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted
+            };
+            table.Controls.Add(scopeHelp, 0, 6); table.SetColumnSpan(scopeHelp, 2);
+
+            gridUpdateScope.Name = "gridUpdateScope";
+            gridUpdateScope.Dock = DockStyle.Top; gridUpdateScope.Height = 165;
+            gridUpdateScope.AllowUserToAddRows = false; gridUpdateScope.AllowUserToDeleteRows = false;
+            gridUpdateScope.AllowUserToResizeRows = false; gridUpdateScope.RowHeadersVisible = false;
+            gridUpdateScope.SelectionMode = DataGridViewSelectionMode.CellSelect;
+            gridUpdateScope.MultiSelect = false; gridUpdateScope.AutoGenerateColumns = false;
+            gridUpdateScope.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            gridUpdateScope.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
+            gridUpdateScope.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            gridUpdateScope.Font = new Font("Segoe UI", 9F);
+            gridUpdateScope.Margin = new Padding(0, 6, 0, 8);
+            DataGridViewTextBoxColumn colItem = new DataGridViewTextBoxColumn { Name = "colUpdateItem", HeaderText = I18n.T("updates_col_item"), ReadOnly = true, FillWeight = 22 };
+            DataGridViewCheckBoxColumn colChange = new DataGridViewCheckBoxColumn { Name = "colUpdateChange", HeaderText = I18n.T("updates_col_change"), FillWeight = 14, Resizable = DataGridViewTriState.False };
+            DataGridViewTextBoxColumn colEffect = new DataGridViewTextBoxColumn { Name = "colUpdateEffect", HeaderText = I18n.T("updates_col_effect"), ReadOnly = true, FillWeight = 64 };
+            gridUpdateScope.Columns.Add(colItem); gridUpdateScope.Columns.Add(colChange); gridUpdateScope.Columns.Add(colEffect);
+
+            int r0 = gridUpdateScope.Rows.Add(I18n.T("updates_scope_program"), I18n.T("model_yes"), I18n.T("updates_scope_program_effect"));
+            gridUpdateScope.Rows[r0].Cells[1].ReadOnly = true;
+            gridUpdateScope.Rows[r0].Cells[1].Style.BackColor = Ui.Panel; gridUpdateScope.Rows[r0].Cells[1].Style.ForeColor = Ui.Muted;
+            gridUpdateScope.Rows[r0].Cells[1].Style.SelectionBackColor = Ui.Panel; gridUpdateScope.Rows[r0].Cells[1].Style.SelectionForeColor = Ui.Muted;
+            gridUpdateScope.Rows[r0].Tag = "required";
+            AddScopeRow("prefs", I18n.T("updates_scope_prefs"), AppSettings.Current.UpdateResetPreferences, I18n.T("updates_scope_prefs_effect"));
+            AddScopeRow("providers", I18n.T("updates_scope_providers"), AppSettings.Current.UpdateResetProviders, I18n.T("updates_scope_providers_effect"));
+            AddScopeRow("opencode", I18n.T("updates_scope_opencode"), AppSettings.Current.UpdateResyncOpenCode, I18n.T("updates_scope_opencode_effect"));
+            table.Controls.Add(gridUpdateScope, 0, 7); table.SetColumnSpan(gridUpdateScope, 2);
+
+            Label neverTitle = new Label { Text = I18n.T("updates_never_title"), AutoSize = true, ForeColor = Ui.Ink, Margin = new Padding(0, 4, 0, 2) };
+            table.Controls.Add(neverTitle, 0, 8); table.SetColumnSpan(neverTitle, 2);
+            Label neverList = new Label { Name = "lblUpdateNever", Text = I18n.T("updates_never_list"), AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Ui.Muted, Margin = new Padding(0, 0, 0, 10) };
+            table.Controls.Add(neverList, 0, 9); table.SetColumnSpan(neverList, 2);
             return page;
+        }
+
+        private void AddScopeRow(string key, string item, bool allowed, string effect)
+        {
+            int idx = gridUpdateScope.Rows.Add(item, allowed, effect);
+            gridUpdateScope.Rows[idx].Tag = key;
+        }
+
+        private bool ScopeAllowed(string key, bool fallback)
+        {
+            try { gridUpdateScope.EndEdit(); } catch { }
+            foreach (DataGridViewRow row in gridUpdateScope.Rows)
+            {
+                if (string.Equals(Convert.ToString(row.Tag), key, StringComparison.Ordinal))
+                {
+                    object v = row.Cells[1].Value;
+                    if (v is bool) return (bool)v;
+                    return v != null && Convert.ToBoolean(v);
+                }
+            }
+            return fallback;
         }
 
         private TabPage ApiTab()
@@ -952,6 +1028,9 @@ namespace ZentraManager
                 AppSettings.Current.Language = (Idioma)cboLanguage.SelectedIndex;
                 AppSettings.Current.LogsEnabled = chkLogs.Checked;
                 AppSettings.Current.AutoUpdate = chkUpdates.Checked;
+                AppSettings.Current.UpdateResetPreferences = ScopeAllowed("prefs", AppSettings.Current.UpdateResetPreferences);
+                AppSettings.Current.UpdateResetProviders = ScopeAllowed("providers", AppSettings.Current.UpdateResetProviders);
+                AppSettings.Current.UpdateResyncOpenCode = ScopeAllowed("opencode", AppSettings.Current.UpdateResyncOpenCode);
                 AppSettings.Current.DesktopShortcut = chkDesktop.Checked;
                 AppSettings.Current.TaskbarShortcut = chkTaskbar.Checked;
                 AppSettings.Current.CloseRouterOnExit = chkCloseRouter.Checked;
@@ -1023,7 +1102,8 @@ namespace ZentraManager
                         else
                         {
                             lblUpdate.Text = downloaded.Message;
-                            if (UiMessageBox.Show(this, downloaded.Message, I18n.T("settings_updates"), MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK)
+                            string version = downloaded.Info != null ? downloaded.Info.Version : "";
+                            if (UiMessageBox.Show(this, UpdateManager.BuildConfirmText(version), I18n.T("updates_confirm_title"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK)
                             {
                                 UpdateManager.StartApplyAndRestart(downloaded.StagingFolder); Application.Exit();
                             }

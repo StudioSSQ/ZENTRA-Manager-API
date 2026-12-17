@@ -382,6 +382,48 @@ namespace ZentraManager
             Add("chains_no_providers", "Marque pelo menos um provedor para a cadeia.", "Check at least one provider for the chain.");
             Add("chains_select", "Selecione uma cadeia ou crie uma nova.", "Select a chain or create a new one.");
             Add("chains_exist", "Já existe uma cadeia com esse nome.", "A chain with that name already exists.");
+            Add("cap_audio", "Áudio", "Audio");
+            Add("cap_video", "Vídeo", "Video");
+            Add("cap_pdf", "PDF", "PDF");
+            Add("provider_audio", "Aceita áudio", "Accepts audio");
+            Add("provider_video", "Aceita vídeo", "Accepts video");
+            Add("provider_pdf", "Aceita PDF", "Accepts PDF");
+            Add("tip_capabilities_multi", "Este provedor aceita entradas além de texto (imagem, áudio, vídeo ou PDF). Para imagem, o roteador só o escolhe quando a mensagem contém imagem.", "This provider accepts non-text input (image, audio, video or PDF). For images, the router only picks it when the message contains an image.");
+            Add("model_col_images", "Imagem", "Image");
+            Add("model_col_name", "Nome", "Name");
+            Add("model_col_audio", "Áudio", "Audio");
+            Add("model_col_video", "Vídeo", "Video");
+            Add("model_col_pdf", "PDF", "PDF");
+            Add("model_col_tools", "Ferramentas", "Tools");
+            Add("model_col_context", "Contexto", "Context");
+            Add("model_yes", "Sim", "Yes");
+            Add("model_no", "Não", "No");
+            Add("model_caps_detail", "Modelo {0} — compatível com: {1} ({2})", "Model {0} — compatible with: {1} ({2})");
+            Add("model_caps_source_api", "informado pelo catálogo do provedor", "reported by the provider catalog");
+            Add("model_caps_source_estimated", "estimado pelo nome; confirme no painel do provedor", "estimated from the name; confirm in the provider panel");
+            Add("model_chosen_caps", "Modelo escolhido: {0} — compatível com: {1}. As caixas de capacidade foram ajustadas.", "Selected model: {0} — compatible with: {1}. The capability boxes were updated.");
+            Add("model_no_selection", "Escolha um modelo na tabela.", "Choose a model in the table.");
+            Add("updates_scope_title", "O que a atualização pode alterar no seu ZENTRA", "What the update may change in your ZENTRA");
+            Add("updates_scope_help", "Marque somente o que você aceita que a atualização modifique. O que ficar desmarcado é preservado; o programa e o roteador são sempre substituídos.", "Check only what you allow the update to change. Unchecked items are preserved; the program and router are always replaced.");
+            Add("updates_warning", "Atenção: a atualização pode restaurar padrões de fábrica nos itens marcados e você pode perder configurações antigas. Revise a tabela antes de atualizar; você pode desmarcar itens ou optar por não atualizar agora.", "Warning: the update may restore factory defaults on checked items and you may lose old settings. Review the table before updating; you can uncheck items or choose not to update now.");
+            Add("updates_col_item", "Item", "Item");
+            Add("updates_col_change", "Pode alterar?", "May change?");
+            Add("updates_col_effect", "O que acontece", "What happens");
+            Add("updates_scope_program", "Programa e roteador", "Program and router");
+            Add("updates_scope_program_effect", "Sempre substituídos pela versão nova (obrigatório para atualizar).", "Always replaced by the new version (required to update).");
+            Add("updates_scope_prefs", "Preferências do aplicativo", "Application preferences");
+            Add("updates_scope_prefs_effect", "Se marcado, restaura os padrões de fábrica (idioma, tema, logs, atalhos, início com o Windows). A pasta de dados e os termos aceitos são preservados; um backup do settings.json é criado antes.", "If checked, restores factory defaults (language, theme, logs, shortcuts, start with Windows). The data folder and accepted terms are preserved; a settings.json backup is created first.");
+            Add("updates_scope_providers", "Provedores e cadeias", "Providers and chains");
+            Add("updates_scope_providers_effect", "Se marcado, restaura a lista de provedores e cadeias para o padrão de fábrica. As chaves do Windows não são apagadas; um backup do providers.json é criado antes.", "If checked, restores the provider and chain list to factory defaults. Windows keys are not deleted; a providers.json backup is created first.");
+            Add("updates_scope_opencode", "Configuração do OpenCode", "OpenCode configuration");
+            Add("updates_scope_opencode_effect", "Se marcado, reescreve a seção do ZENTRA no opencode.json (modelos, limites e compatibilidades). O resto do arquivo é preservado e há backup antes.", "If checked, rewrites the ZENTRA section in opencode.json (models, limits and capabilities). The rest of the file is preserved and a backup is created first.");
+            Add("updates_never_title", "O que a atualização nunca altera", "What the update never changes");
+            Add("updates_never_list", "Logs, backups, chaves e segredos do Windows, conversas, outros provedores do opencode.json e pastas de dados fora dos itens marcados acima.", "Logs, backups, Windows keys and secrets, conversations, other opencode.json providers, and data folders outside the items checked above.");
+            Add("updates_scope_keep", "preservado (não alterar)", "preserved (do not change)");
+            Add("updates_confirm_title", "Confirmar atualização", "Confirm update");
+            Add("updates_manual_needed", "Há itens destrutivos marcados na aba Atualizações; a atualização automática foi adiada e precisa ser confirmada manualmente nessa aba.", "Destructive items are checked in the Updates tab; the automatic update was postponed and must be confirmed manually there.");
+            Add("opencode_auto_synced", "Configuração do OpenCode sincronizada automaticamente ({0} modelos).", "OpenCode configuration synchronized automatically ({0} models).");
+            Add("updates_confirm_body", "Atualização {0} verificada.\n\nO que será alterado:\n{1}\n\nO que será preservado:\n{2}\n\nDeseja instalar agora e reiniciar o aplicativo?", "Update {0} verified.\n\nWhat will be changed:\n{1}\n\nWhat will be preserved:\n{2}\n\nInstall now and restart the application?");
         }
 
         private static void Add(string key, string pt, string en)
