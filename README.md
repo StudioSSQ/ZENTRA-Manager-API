@@ -1,18 +1,18 @@
-# ZENTRA Manager
+# ZENTRA Manager API
 
-**English**: Local AI provider router for OpenAI-compatible chat clients. Keeps an ordered chain of providers with automatic fallback and exposes a single local address (`http://127.0.0.1:8765/v1`) for any chat app that accepts base URL + key. The "API" name is used when the subject is this local endpoint — the program itself is ZENTRA Manager.
+English: Local AI provider router for OpenAI-compatible chat clients. Keeps an ordered chain of providers with automatic fallback and exposes a single local address (`http://127.0.0.1:8765/v1`) for any chat app that accepts base URL + key. The "API" name is used when the subject is this local endpoint - the program itself is ZENTRA API.
 
-**Português (Brasil)**: Zente acima.
+Português (Brasil): Gerenciador local de provedores de IA compatíveis com OpenAI. Mantém uma cadeia ordenada de provedores com fallback automático e expõe um único endereço local (`http://127.0.0.1:8765/v1`) para qualquer aplicativo de conversa que aceite base URL + chave.
 
 ---
 
 ## English
 
-ZENTRA Manager — Local AI provider router for OpenAI-compatible chat clients. Keeps an ordered chain of providers with automatic fallback and exposes a single local address (`http://127.0.0.1:8765/v1`) for any chat app that accepts base URL + key. The "API" name is used when the subject is this local endpoint — the program itself is ZENTRA Manager.
+![Main screen](docs/screenshots/main.png)
 
 ### Badges
 
-[![Version](https://img.shields.io/badge/v1.0.0.7-beta- blue)](https://github.com/StudioSSQ/ZENTRA-Manager-API/releases)
+[![Version](https://img.shields.io/badge/v1.0.0.8-latest-blue)](https://github.com/StudioSSQ/ZENTRA-Manager-API/releases)
 [![License](https://img.shields.io/badge/license-GPL-3.0-green)](LICENSE)
 [![Language](https://img.shields.io/badge/language-C%23%20%7C%20PowerShell-orange)](https://github.com/StudioSSQ/ZENTRA-Manager-API)
 
@@ -22,13 +22,23 @@ ZENTRA Manager — Local AI provider router for OpenAI-compatible chat clients. 
 
 ### What it does
 
-- Manages an ordered chain of AI providers with automatic failover
-- Tests individual providers and the full chain, showing provider, HTTP status and cause of failure
-- Catalog of models per provider, with search
-- Connects any OpenAI-compatible app via a local launcher (no dependence on a specific app)
-- Terms of use and GPLv3 license before opening, in Portuguese and English
-- Program update that preserves providers, language, logs and keys
-- Logs disabled by default; activated only in Settings → Diagnosis, with manual sending
+ZENTRA Manager is a local router that sits between your chat application (OpenCode, Goose, or any OpenAI-compatible client) and your AI providers (Groq, Gemini, Kilo, NVIDIA, Cloudflare, OpenRouter, Fortytwo, etc.).
+
+- **Ordered chain of AI providers with automatic failover** — if one provider fails, the router tries the next one
+- **Test individual providers and the full chain** — shows provider, HTTP status and cause of failure
+- **Catalog of models per provider**, with search and capability tags (image, audio, video, PDF, tools)
+- **Connects any OpenAI-compatible app** via a local launcher — no dependence on a specific app
+- **Terms of use and GPLv3 license** before opening, in Portuguese and English
+- **Program update that preserves providers, language, logs and keys**
+- **Logs disabled by default**; activated only in Settings → Diagnosis, with manual sending
+- **Specialty chains** (code, music, writing…) — create named routes and choose them from your chat client
+- **Orchestrator mode** — router picks the provider specialized in what your request needs (image, tools, or the named chain)
+- **8-step Diagnosis and Repair** — diagnoses port, token, router, regenerates credentials, and can undo changes
+- **Masked API key that reappears when reopening a provider**, with optional "Show key"
+- **Context limits per model** — customizable context/output tokens, applicable to all models at once
+- **Router lifecycle**: survives app close, auto-restart via watchdog, tray option, auto-start on Windows
+- **Key rotation** (in-memory backup, not persisted)
+- **GPLv3**
 
 ### Features
 
@@ -63,13 +73,13 @@ To open after build: `build.ps1 -Run`.
 Outside the program folder, in `%LOCALAPPDATA%\ZENTRA Manager API`:
 
 | Path | Content |
-|---|---|
+|------|---------|
 | `settings.json` | Language, port, logs, terms accepted |
 | `data\providers.json` | Provider chain and aliases |
 | `data\logs` | Optional logs (only with diagnosis enabled) |
 | `data\state` | Router state |
 
-The `ZENTRA_HOME` variable redirects everything to another folder — used by tests and by anyone who wants to carry the configuration in a pendrive.
+The `ZENTRA_HOME` variable redirects everything to another folder - used by tests and by anyone who wants to carry the configuration in a pendrive.
 
 The `providers.json` is not versioned. The app creates the configuration in `%LOCALAPPDATA%\ZENTRA Manager API\data` on first run. To check the full chain format (with `base_url` and `key_source`), use the template `runtime\router\providers.example.json`: it contains only environment variable names (`env:GROQ_API_KEY`, `env:NVIDIA_API_KEY`, etc.) or `kilo`, never real keys.
 
@@ -92,55 +102,63 @@ The token is in `%LOCALAPPDATA%\ZENTRA Manager API\data\state\router-token.txt`.
 
 ### License
 
-GNU GPLv3 — see `LICENSE`. Additional Section 7 term: keep the credits, indicate modifications and obtain authorization for commercial use.
-
-Full terms in `src\terms\terms.pt.txt` and `src\terms\terms.en.txt`.
+GNU GPLv3 - see `LICENSE`.
 
 ---
 
-### Português (Brasil)
+## Português (Brasil)
 
-ZENTRA Manager — Gerenciador local de provedores de IA compatíveis com OpenAI. Mantém uma cadeia ordenada de provedores com fallback automático e expõe **um único endereço local** (`http://127.0.0.1:8765/v1`) para qualquer aplicativo de conversa que aceite base URL + chave. O nome "API" é usado quando o assunto é esse endpoint local — o programa em si é o ZENTRA Manager.
+![Tela principal](docs/screenshots/main.png)
 
-#### Badges
+### Badges
 
-[![Versão](https://img.shields.io/badge/v1.0.0.7-beta- blue)](https://github.com/StudioSSQ/ZENTRA-Manager-API/releases)
+[![Versão](https://img.shields.io/badge/v1.0.0.8-latest-blue)](https://github.com/StudioSSQ/ZENTRA-Manager-API/releases)
 [![Licença](https://img.shields.io/badge/licença-GPL-3.0-green)](LICENSE)
 [![Linguagem](https://img.shields.io/badge/linguagem-C%23%20%7C%20PowerShell-orange)](https://github.com/StudioSSQ/ZENTRA-Manager-API)
 
-#### Seletor de idioma
+### Seletor de idioma
 
 [English](README.md) | **Português (Brasil)**
 
-#### O que faz
+### O que faz
 
-- Cadastro, edição, reordenação e ativação/desativação de provedores.
-- Teste de um provedor e teste da cadeia inteira, mostrando provedor, HTTP e causa da falha.
-- Catálogo de modelos por provedor, com busca.
-- Conexão com qualquer app compatível com OpenAI através de um launcher local (sem depender de um app específico).
-- Termos de uso e licença GPLv3 antes de abrir, em português e inglês.
-- Atualização do programa que preserva provedores, idioma, logs e chaves.
-- Logs **desligados por padrão**, ativados só em Configurações → Diagnóstico, com envio manual.
+ZENTRA Manager é um roteador local que fica entre o seu aplicativo de conversa (OpenCode, Goose ou qualquer cliente compatível com OpenAI) e seus provedores de IA (Groq, Gemini, Kilo, NVIDIA, Cloudflare, OpenRouter, Fortytwo, etc.).
 
-#### Features
+- **Cadeia ordenada de provedores de IA com fallback automático** — se um provedor falha, o roteador tenta o próximo
+- **Teste de provedor individual e da cadeia inteira** — mostra provedor, HTTP e causa da falha
+- **Catálogo de modelos por provedor**, com busca e tags de capacidade (imagem, áudio, vídeo, PDF, ferramentas)
+- **Conecta qualquer aplicativo compatível com OpenAI** via launcher local — sem depender de um app específico
+- **Termos de uso e licença GPLv3** antes de abrir, em português e inglês
+- **Atualização do programa que preserva provedores, idioma, logs e chaves**
+- **Logs desligados por padrão**; ativados só em Configurações → Diagnóstico, com envio manual
+- **Cadeias por especialidade** (código, música, redação…) — crie rotas nomeadas e escolha pelo cliente de conversa
+- **Modo orquestrador** — o roteador escolhe o provedor especializado no que o pedido precisa (imagem, ferramentas ou a cadeia nomeada)
+- **Diagnóstico e Reparo de 8 etapas** — diagnostica porta, token, roteador, regenera credenciais e pode desfazer alterações
+- **Chave de API mascarada que reaparece ao reabrir o provedor**, com opção "Mostrar chave"
+- **Limites de contexto por modelo** — contexto/saída personalizáveis, aplicáveis a todos de uma vez
+- **Ciclo de vida do roteador**: sobrevive ao fechamento do app, reinício automático via watchdog, opção bandeja, auto-start no Windows
+- **Rotação de chaves** (backup em memória, não persistido)
+- **GPLv3**
+
+### Features
 
 - Local-only (loopback + Bearer token + Origin/Host validation)
 - Fallback automático de provedores em 429/5xx/timeout
 - Endpoint OpenAI-compatível (`/v1/models`, `/v1/chat/completions`, streaming SSE, tool calling)
 - Detecção multimodal (ignora provedores apenas-texto quando uma imagem é enviada)
 - Integrações: detecta OpenCode / Goose, sincroniza configuração de provedores, suporta "view diff / sync / revert"
-- Limites de contexto por modelo (opcional, escrito em config cliente na sincronia)
+- Limites de contexto por modelo (opcional, escrito na config do cliente na sincronia)
 - Ciclo de vida do roteador: sobrevive ao fechamento do app, reinício automático via watchdog (tarefa agendada + guardian), opção bandeja, auto-start no Windows
 - Rotação de chaves (backup em memória, não persistido)
 - GPLv3
 
-#### Requisitos
+### Requisitos
 
 - Windows 10 ou 11 (x64)
 - .NET Framework 4 (já presente no Windows)
 - PowerShell 5.1
 
-#### Compilar
+### Compilar
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Test
@@ -150,12 +168,12 @@ O build gera `app\ZentraManagerAPI.exe` e `app\router\zentra-router.exe`, roda o
 
 Para abrir depois do build: `build.ps1 -Run`.
 
-#### Onde ficam os dados
+### Onde ficam os dados
 
 Fora da pasta do programa, em `%LOCALAPPDATA%\ZENTRA Manager API`:
 
 | Caminho | Conteúdo |
-|---|---|
+|---------|----------|
 | `settings.json` | Idioma, porta, logs, termos aceitos |
 | `data\providers.json` | Cadeia de provedores e aliases |
 | `data\logs` | Logs opcionais (só com diagnóstico ativado) |
@@ -165,7 +183,7 @@ A variável `ZENTRA_HOME` redireciona tudo para outra pasta — usada pelos test
 
 O `providers.json` não é versionado. O app cria a configuração em `%LOCALAPPDATA%\ZENTRA Manager API\data` na primeira execução. Para consultar o formato completo da cadeia (com `base_url` e `key_source`), use o template `runtime\router\providers.example.json`: ele contém apenas nomes de variáveis de ambiente (`env:GROQ_API_KEY`, `env:NVIDIA_API_KEY`, etc.) ou `kilo`, nunca chaves reais.
 
-#### Como conectar o OpenCode (ou outro cliente OpenAI-compatível)
+### Como conectar o OpenCode (ou outro cliente OpenAI-compatível)
 
 1. Abra o ZENTRA Manager API → Configurações → aba **API / Integração**.
 2. Copie a URL base (`http://127.0.0.1:8765/v1`) e a chave de API.
@@ -176,44 +194,12 @@ O roteador exige `Authorization: Bearer <token>` em todas as rotas (inclusive `/
 
 O token fica em `%LOCALAPPDATA%\ZENTRA Manager API\data\state\router-token.txt`. O app agora exibe e copia esse token na aba **API / Integração**; não é preciso abrir terminal nem editar arquivos.
 
-#### Privacidade
+### Privacidade
 
 - Nenhuma telemetria, nenhum envio automático.
 - Log desligado por padrão; quando ligado, nunca grava chave, token ou URL com credencial.
 - Relatórios e logs só saem do computador se você mandar.
 
-#### Licença
+### Licença
 
-GNU GPLv3 — veja `LICENSE`. Créditos: **Studio SSQ**. Termo adicional da seção 7: manter os créditos, indicar modificações e obter autorização para uso comercial.
-
-Termos completos em `src\terms\terms.pt.txt` e `src\terms\terms.en.txt`.
-
----
-
-### Seletor de idioma no topo
-
-Both README files have the language selector at the very top:
-
-**English**: `**English** | [Português (Brasil)](README.pt-BR.md)`
-**Português (Brasil)**: `[English](README.md) | **Português (Brasil)**`
-
----
-
-Screenshots coming soon.
-
----
-
-## Verification
-
-- `build.ps1 -Test` → PASS (ensure nothing broke)
-- Confirm `README.md` in English has working language selector (correct relative links) and `README.pt-BR.md` also
-- Report in `00_SECRETARIA\Relatorios\readme_i18n.md` with what changed and what the user needs to do (save images)
-
----
-
-## Não fazer
-
-- Não traduzir o conteúdo dos arquivos `docs/*.md` (documentação técnica). Só o README principal e o PT-BR.
-- Não renomear arquivos, não remover referências de docs já existentes.
-- Não publicar, não criar tag, não fazer push.
-- Não inventar screenshots — só referenciar paths; o usuário vai salvar os arquivos.
+GNU GPLv3 — veja `LICENSE`. Créditos: **Studio SSQ**.
