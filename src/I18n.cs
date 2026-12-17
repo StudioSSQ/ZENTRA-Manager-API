@@ -363,6 +363,8 @@ namespace ZentraManager
             Add("integration_limits_out_all", "Saída (todos):", "Output (all):");
             Add("integration_limits_apply_custom", "Aplicar a todos", "Apply to all");
             Add("tip_limits_apply_custom", "Preenche todas as linhas com os valores digitados acima.", "Fills every row with the values typed above.");
+            Add("tip_limits_ctx_all", "Valor de contexto (tokens) que sera aplicado a todos os modelos da grade.", "Context value (tokens) applied to all models in the grid.");
+            Add("tip_limits_out_all", "Valor de saida (tokens) que sera aplicado a todos os modelos da grade.", "Output value (tokens) applied to all models in the grid.");
             Add("caps_advanced_on", "Capacidades manuais: ligado", "Manual capabilities: on");
             Add("caps_advanced_off", "Configurar capacidades manualmente (avançado)", "Configure capabilities manually (advanced)");
             Add("show_tooltips", "Mostrar dicas ao passar o mouse", "Show hover tips");

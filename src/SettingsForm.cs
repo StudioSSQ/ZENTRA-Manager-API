@@ -522,9 +522,11 @@ namespace ZentraManager
             Label lblLimitsAllCtx = new Label { Text = I18n.T("integration_limits_ctx_all"), AutoSize = true, ForeColor = Ui.Ink, Margin = new Padding(12, 6, 4, 0) };
             limitsButtons.Controls.Add(lblLimitsAllCtx);
             TextBox txtLimitsAllCtx = Ui.TextBox(false); txtLimitsAllCtx.Name = "txtLimitsAllCtx"; txtLimitsAllCtx.Width = 70; limitsButtons.Controls.Add(txtLimitsAllCtx);
+            tips.SetToolTip(txtLimitsAllCtx, I18n.T("tip_limits_ctx_all"));
             Label lblLimitsAllOut = new Label { Text = I18n.T("integration_limits_out_all"), AutoSize = true, ForeColor = Ui.Ink, Margin = new Padding(8, 6, 4, 0) };
             limitsButtons.Controls.Add(lblLimitsAllOut);
             TextBox txtLimitsAllOut = Ui.TextBox(false); txtLimitsAllOut.Name = "txtLimitsAllOut"; txtLimitsAllOut.Width = 70; limitsButtons.Controls.Add(txtLimitsAllOut);
+            tips.SetToolTip(txtLimitsAllOut, I18n.T("tip_limits_out_all"));
             Button btnLimitsApplyAll = Ui.Button(I18n.T("integration_limits_apply_custom"), false, 150); btnLimitsApplyAll.Name = "btnLimitsApplyAll"; limitsButtons.Controls.Add(btnLimitsApplyAll);
             tips.SetToolTip(btnLimitsApplyAll, I18n.T("tip_limits_apply_custom"));
             Button btnLimitsExpand = Ui.Button(I18n.T("expand_area"), false, 90); btnLimitsExpand.Name = "btnLimitsExpand"; limitsButtons.Controls.Add(btnLimitsExpand);
